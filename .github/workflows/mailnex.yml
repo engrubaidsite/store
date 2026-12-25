@@ -130,15 +130,35 @@ jobs:
         with:
           node-version: "20"
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Bundle a portable Python engine runtime
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          url=$(gh api repos/astral-sh/python-build-standalone/releases/latest --jq '.assets[].browser_download_url' \
-            | grep -E 'cpython-3\.12\.[0-9]+\+[0-9]+-x86_64-unknown-linux-gnu-install_only_stripped\.tar\.gz$' | head -1)
-          echo "Python: $url"
-          curl -fsSL "$url" | tar -xz -C mailnex
+          rid=$(gh api repos/astral-sh/python-build-standalone/releases/latest --jq .id || true)
+          url=""
+          if [ -n "$rid" ]; then
+            gh api --paginate "repos/astral-sh/python-build-standalone/releases/$rid/assets?per_page=100" \
+              --jq '.[].browser_download_url' > pbs-assets.txt || true
+            echo "release $rid has $(wc -l < pbs-assets.txt) files"
+            url=$(grep -m1 -E 'cpython-3\.12\.[0-9]+\+[0-9]+-x86_64-unknown-linux-gnu-install_only_stripped\.tar\.gz$' pbs-assets.txt || true)
+            [ -n "$url" ] || url=$(grep -m1 -E 'cpython-3\.12\.[0-9]+\+[0-9]+-x86_64-unknown-linux-gnu-install_only\.tar\.gz$' pbs-assets.txt || true)
+          fi
+          if [ -n "$url" ]; then
+            echo "Python: $url"
+            curl -fsSL "$url" | tar -xz -C mailnex
+          else
+            echo "Asset list not readable, using uv to fetch the same portable Python"
+            python3 -m pip install --quiet uv
+            python3 -m uv python install 3.12 --install-dir "$RUNNER_TEMP/uvpy"
+            src=$(ls -d "$RUNNER_TEMP"/uvpy/cpython-3.12*-linux-x86_64-gnu | head -1)
+            cp -a "$src" mailnex/python
+          fi
+          test -x mailnex/python/bin/python3
           cd mailnex/python
           rm -rf include share lib/pkgconfig lib/python3.12/test lib/python3.12/idlelib lib/python3.12/tkinter \
                  lib/python3.12/turtledemo lib/python3.12/ensurepip lib/python3.12/lib2to3 lib/python3.12/config-3.12-* \
