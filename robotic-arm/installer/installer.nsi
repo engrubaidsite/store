@@ -22,8 +22,8 @@ VIAddVersionKey "CompanyName" "UR Frequency"
 VIAddVersionKey "LegalCopyright" "Fahad Mahmood and Ubaidur Rahman, UR Frequency"
 VIAddVersionKey "FileVersion" "${VERSION}"
 
-!define MUI_ICON "icon.ico"
-!define MUI_UNICON "icon.ico"
+!define MUI_ICON "../build/icon.ico"
+!define MUI_UNICON "../build/icon.ico"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${EXE}"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY

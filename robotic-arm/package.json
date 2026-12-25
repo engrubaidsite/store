@@ -97,7 +97,10 @@
     },
     "portable": {
       "artifactName": "RoboticArm-Portable.${ext}"
-    }
+    },
+    "electronLanguages": [
+      "en-US"
+    ]
   },
   "repository": {
     "type": "git",
