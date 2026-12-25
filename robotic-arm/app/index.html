@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#232b2e">
+<title>Robotic Arm Controller</title>
+<style>
+:root{--bg:#171d1f;--card:#232b2e;--line:#39454a;--ink:#f1f5f0;--dim:#a9b6b0;--go:#2a9c12;--lime:#5be30f;--rec:#d0262c;--well:#2e383c;--track:#435056;--thumb:var(--lime)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:14px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+button,select,input[type=text]{font-family:inherit;font-size:14px;font-weight:600;line-height:1.1;color:var(--ink);background:var(--well);border:1px solid var(--line);border-radius:10px;min-height:40px;padding:0 10px;touch-action:manipulation}
+button:active{filter:brightness(1.25)}
+button:disabled{opacity:.38}
+:focus-visible{outline:3px solid var(--lime);outline-offset:1px}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+[hidden]{display:none!important}
+#app{height:100vh;height:100dvh;display:grid;grid-template:"top top top" 50px "s0 mid s1" minmax(0,1fr) "bar bar bar" auto/minmax(0,1fr) minmax(290px,1.9fr) minmax(0,1fr);gap:0 12px}
+header{grid-area:top;background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:0 max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left))}
+header img{width:38px;height:38px;border-radius:9px;flex:none}
+header>button{min-height:36px;white-space:nowrap}
+#tabs{display:flex;background:var(--bg);border-radius:11px;padding:3px;flex:none}
+#tabs button{min-height:34px;background:none;border:0;color:var(--dim);padding:0 14px;border-radius:8px}
+#tabs button[aria-selected=true]{background:var(--lime);color:#10210a}
+#mode{display:flex;align-items:center;gap:8px;flex:1;min-width:0;background:none;border:0;text-align:left;padding:0 4px;font-size:14px}
+#mode span{padding:4px 0;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+#led{width:11px;height:11px;border-radius:50%;background:#ff5a5f;flex:none}
+.on #led{background:var(--lime)}
+.recm #mode{color:#ff9a9d}
+.sw{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:0;min-width:0;touch-action:none;color:var(--dim);font-size:13px;text-align:center;overflow:hidden}
+#s0{grid-area:s0;padding-left:max(12px,env(safe-area-inset-left))}#s1{grid-area:s1;padding-right:max(12px,env(safe-area-inset-right))}
+.st{position:relative;border-radius:50%;background:radial-gradient(circle,#1b2224 0 52%,var(--card) 53%);border:2px solid var(--line);touch-action:none;flex:none;margin:12px 0 0}
+.st svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--dim);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.kn{position:absolute;z-index:1;left:50%;top:50%;width:42%;height:42%;margin:-21% 0 0 -21%;border-radius:50%;background:radial-gradient(circle,#10210a 0 34%,var(--lime) 35% 66%,#3aa80a 67%);box-shadow:0 4px 10px #0009}
+.held{border-color:var(--lime)}
+.lock .sw{opacity:.45}
+#mid{grid-area:mid;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:10px;padding:8px 0;min-height:0}
+#view{position:relative;background:linear-gradient(#fbfdf9,#dfe8da);border-radius:14px;overflow:hidden;min-height:0}
+#cv{position:absolute;inset:0;width:100%;height:100%}
+#tag{position:absolute;left:8px;top:7px;font-size:12px;font-weight:600;color:#fff;background:#1d2326;border-radius:6px;padding:2px 8px}
+#joints{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 12px;overflow:auto;min-height:0;display:flex;flex-direction:column;justify-content:space-evenly}
+.j{display:grid;grid-template-columns:1fr auto;align-items:center;flex:none}
+.j b{font-variant-numeric:tabular-nums;font-weight:600}
+.j input{grid-column:1/-1}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;min-width:0;height:28px;margin:0;background:transparent;touch-action:none}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--track)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--track)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:var(--thumb);border:0}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--thumb);border:0}
+#foot{grid-area:bar;padding:0 max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.bar{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.bar button{min-height:50px;padding:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:13px;white-space:nowrap}
+.prog{height:4px;border-radius:2px;background:var(--well);overflow:hidden;margin-bottom:8px}
+.prog i{display:block;height:100%;width:0;background:var(--lime)}
+#rec{color:#fff;background:var(--rec);border-color:var(--rec)}
+.g{color:#fff;background:#23800f;border-color:#23800f}
+.stop{color:#1d2326;background:#f1f5f0;border-color:#f1f5f0}
+#loop[aria-pressed=true]{border:2px solid var(--lime);color:var(--lime)}
+#spd b{font-size:15px;line-height:18px;font-variant-numeric:tabular-nums}
+/* auto screen */
+#cards{display:none}
+.auto .sw,.auto #joints,.auto #bar{display:none}
+.auto #mid{grid-column:1/-1;grid-template-columns:minmax(0,1fr) minmax(0,2fr);padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+.auto #cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;min-height:0}
+#abar{display:none}.auto #abar{display:grid;grid-template-columns:2fr 1fr 1fr;grid-auto-flow:row}
+.p{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px;min-height:0;overflow:auto}
+.p h2{margin:0;font-size:17px}
+.p p{margin:0;color:var(--dim);flex:1}
+.p.run{border-color:var(--lime)}
+.p button{flex:none;display:flex;align-items:center;justify-content:center;gap:6px}
+/* dialogs are light, for reading */
+dialog{--bg:#eef2ec;--card:#fff;--line:#c4cdc0;--ink:#1d2326;--dim:#525e56;--well:#fff;--track:#cfd8ca;--thumb:#1c8a0c;border:0;border-radius:16px;padding:16px;width:min(94vw,560px);max-height:94vh;overflow:auto;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#0b0f10c0}
+dialog h2{margin:0 0 4px;font-size:18px}
+dialog p{margin:0 0 10px;color:var(--dim)}
+dialog ol,dialog ul{margin:0 0 12px;padding-left:20px}
+dialog li{margin-bottom:5px}
+.done{width:100%;background:#1d2326;color:#fff;border-color:#1d2326;margin-top:10px}
+.row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.row input,.row select{flex:1;min-width:0}
+input[type=text]{-webkit-user-select:text;user-select:text;font-size:16px}
+.maps{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-bottom:14px}
+.maps select{width:100%;margin-top:4px}
+.c{border-top:1px solid var(--line);padding:10px 0}
+.c .h{display:flex;justify-content:space-between;margin-bottom:4px}
+.c .h span{color:var(--dim);font-variant-numeric:tabular-nums}
+.c section{display:flex;gap:6px;flex-wrap:wrap}
+.c section button{flex:1 0 auto}
+#about{width:min(94vw,520px)}
+#about>div{display:grid;grid-template-columns:150px 1fr;gap:18px;align-items:center}
+#about img{width:150px;height:150px;border-radius:18px}
+#about dl{margin:8px 0 0}
+#about dt{color:var(--dim)}
+#about dd{margin:0 0 8px;font-weight:600;font-size:16px}
+#guide{width:min(96vw,900px);height:94vh;padding:0;overflow:hidden}
+#guide[open]{display:grid;grid-template-columns:172px minmax(0,1fr)}
+#guide nav{background:#1d2326;padding:8px;overflow:auto;display:flex;flex-direction:column;gap:2px}
+#guide nav button{background:none;border:0;color:#d5ddd4;text-align:left;min-height:38px;flex:none}
+#guide nav button[aria-current=true]{background:#5be30f;color:#10210a}
+#guide nav .x{background:#39454a;color:#fff;text-align:center;margin-bottom:6px}
+#gb{overflow:auto;padding:16px 20px}
+#gb section{display:none;max-width:640px}#gb section.v{display:block}
+#gb h2{font-size:20px;margin-bottom:8px}
+#gb svg{width:100%;height:auto;margin-bottom:8px}
+#gb table{border-collapse:collapse;width:100%;margin-bottom:12px}
+#gb th,#gb td{text-align:left;padding:6px 8px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}
+#gb code{font-size:13px;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+#turn{display:none;position:fixed;inset:0;z-index:9;background:var(--bg);color:#fff;font-size:20px;font-weight:600;align-items:center;justify-content:center;text-align:center;padding:30px}
+@media(orientation:portrait) and (max-width:700px){#turn{display:flex}}
+@media(max-width:720px){header{gap:6px}#tabs button{padding:0 10px}header>button{padding:0 8px}.bar{gap:6px}.bar button{font-size:12px}}
+@media(min-height:560px){body,button{font-size:16px}#app{grid-template-rows:62px minmax(0,1fr) auto}.bar button{min-height:62px;font-size:15px}#mid{padding:16px 0;grid-template:minmax(0,1.3fr) minmax(0,1fr)/1fr}.auto #mid{grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(0,1.4fr)}.sw{font-size:15px}.p{padding:20px;gap:10px}.p h2{font-size:22px}#guide[open]{grid-template-columns:230px minmax(0,1fr)}#gb{padding:28px 34px}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="rec1" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="currentColor"/></symbol><symbol id="play1" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor"/></symbol>
+<symbol id="loop1" viewBox="0 0 24 24"><path d="M4 11a7 7 0 0 1 7-6h7M15 2l3 3-3 3M20 13a7 7 0 0 1-7 6H6M9 22l-3-3 3-3"/></symbol><symbol id="stop1" viewBox="0 0 24 24"><path d="M6 6h12v12H6z" fill="currentColor"/></symbol>
+<symbol id="home1" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 10v10h12V10"/></symbol><symbol id="open1" viewBox="0 0 24 24"><path d="M12 21v-5M12 16L5 11 6 3M12 16l7-5-1-8"/></symbol><symbol id="close1" viewBox="0 0 24 24"><path d="M12 21v-5M12 16l-5-5 4-8M12 16l5-5-4-8"/></symbol></defs></svg>
+<div id="app" class="lock">
+<header><img src="data:image/webp;base64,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" alt="Robotic Arm">
+<div id="tabs" role="tablist"><button id="tm" role="tab" aria-selected="true">Manual</button><button id="ta" role="tab" aria-selected="false">Auto</button></div>
+<button id="mode"><i id="led"></i><span id="mt" role="status">Not connected</span></button>
+<button id="gd">Guide</button><button id="cal">Setup</button><button id="ab">About</button></header>
+<div class="sw" id="s0"></div>
+<div id="mid"><div id="view"><canvas id="cv" role="img" aria-label="Moving picture of the robotic arm"></canvas><div id="tag">Demo</div></div><div id="joints"></div><div id="cards"><div class="p" id="p1"><h2>Program 1</h2><p></p><button class="g run1" data-run="1"><svg class="i" aria-hidden="true"><use href="#play1"/></svg>Run</button><button data-save="1">Use my recording</button><button data-reset="1">Restore built-in</button></div><div class="p" id="p2"><h2>Program 2</h2><p></p><button class="g run1" data-run="2"><svg class="i" aria-hidden="true"><use href="#play1"/></svg>Run</button><button data-save="2">Use my recording</button><button data-reset="2">Restore built-in</button></div></div></div>
+<div class="sw" id="s1"></div>
+<div id="foot"><div class="prog" id="prog"><i></i></div>
+<div class="bar" id="bar"><button id="rec"><svg class="i" aria-hidden="true"><use href="#rec1"/></svg><span>Record</span></button><button id="play" class="g"><svg class="i" aria-hidden="true"><use href="#play1"/></svg><span>Play</span></button><button id="loop" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#loop1"/></svg><span>Loop</span></button><button id="stop" class="stop"><svg class="i" aria-hidden="true"><use href="#stop1"/></svg><span>Stop</span></button><button id="home"><svg class="i" aria-hidden="true"><use href="#home1"/></svg><span>Home</span></button><button id="gop"><svg class="i" aria-hidden="true"><use href="#open1"/></svg><span>Open claw</span></button><button id="gcl"><svg class="i" aria-hidden="true"><use href="#close1"/></svg><span>Close claw</span></button><button id="spd"><b>60%</b><span>Speed</span></button></div>
+<div class="bar" id="abar"><button class="g" id="both" data-run="3"><svg class="i" aria-hidden="true"><use href="#play1"/></svg><span>Run both programs</span></button><button id="astop" class="stop"><svg class="i" aria-hidden="true"><use href="#stop1"/></svg><span>Stop</span></button><button id="ahome"><svg class="i" aria-hidden="true"><use href="#home1"/></svg><span>Home</span></button></div></div>
+</div>
+<div id="turn">Turn the phone sideways to control the arm</div>
+
+<dialog id="guide"><nav><button class="x">Close guide</button><button data-g="g-start">Quick start</button><button data-g="g-wire">Wiring</button><button data-g="g-code">Install the code</button><button data-g="g-man">Manual mode</button><button data-g="g-auto">Auto mode</button><button data-g="g-keys">Keyboard and game controller</button><button data-g="g-lim">Set the limits</button><button data-g="g-fix">If something is wrong</button></nav><div id="gb" tabindex="-1"><section id="g-start"><h2>Quick start</h2>
+<ol><li>Wire the servos as shown in <b>Wiring</b>.</li><li>Upload <b>RoboticArm.ino</b> to your board. See <b>Install the code</b>.</li><li>Put the arm near its middle position, keep your hands clear, then switch on the power. All servos go to 90°.</li><li>Join the Wi-Fi <b>RoboticArm</b> with the password <b>arm12345</b>. Stay connected if it says there is no internet.</li><li>Open this app. The light at the top turns green when it is connected.</li><li>Open <b>Setup</b> and save safe limits for every joint before anything else.</li></ol></section>
+<section id="g-wire"><h2>Wiring</h2>
+<svg viewBox="0 0 640 330" role="img" aria-label="Wiring diagram of the board, four servos and the 5 volt supply">
+<g font-family="system-ui,sans-serif" font-size="13" fill="#1d2326">
+<rect x="10" y="20" width="170" height="200" rx="10" fill="#1d2326"/><text x="26" y="44" fill="#fff" font-weight="600">ESP32 or NodeMCU</text>
+<g fill="#fff"><text x="26" y="76">GPIO 25 or D1</text><text x="26" y="110">GPIO 26 or D2</text><text x="26" y="144">GPIO 27 or D5</text><text x="26" y="178">GPIO 33 or D6</text><text x="26" y="208">GND</text></g>
+<g stroke="#e08a00" stroke-width="3" fill="none"><path d="M180 72H420"/><path d="M180 106H420"/><path d="M180 140H420"/><path d="M180 174H420"/></g>
+<g fill="#fff" stroke="#1d2326" stroke-width="2"><rect x="420" y="58" width="210" height="28" rx="6"/><rect x="420" y="92" width="210" height="28" rx="6"/><rect x="420" y="126" width="210" height="28" rx="6"/><rect x="420" y="160" width="210" height="28" rx="6"/></g>
+<text x="432" y="77">Base servo (big)</text><text x="432" y="111">Shoulder servo</text><text x="432" y="145">Elbow servo</text><text x="432" y="179">Gripper servo (one claw)</text>
+<text x="190" y="64">Signal (orange or yellow)</text>
+<rect x="190" y="262" width="250" height="56" rx="10" fill="#e4f7da" stroke="#1c8a0c" stroke-width="2"/><text x="206" y="286" font-weight="600">5 V supply, 5 A or more</text><text x="206" y="306">1000 µF capacitor from + to −</text>
+<g stroke="#c4161c" stroke-width="3" fill="none"><path d="M440 278H600V188"/></g><text x="470" y="270">+ red, all servos</text>
+<g stroke="#1d2326" stroke-width="3" fill="none"><path d="M440 304H620V188"/><path d="M95 220V290H190"/></g><text x="456" y="322">− brown, all servos</text><text x="20" y="312">GND to supply −</text>
+</g></svg>
+<table><tr><th>Servo</th><th>NodeMCU</th><th>ESP32</th></tr><tr><td>Base (big)</td><td>D1</td><td>GPIO 25</td></tr><tr><td>Shoulder</td><td>D2</td><td>GPIO 26</td></tr><tr><td>Elbow</td><td>D5</td><td>GPIO 27</td></tr><tr><td>Gripper</td><td>D6</td><td>GPIO 33</td></tr></table>
+<ul><li>Never power a servo from the board's 3V3 pin.</li><li>The board GND and the supply − must be joined, or the servos will shake.</li><li>Power the board from USB. Keep the supply + away from the board's pins.</li></ul></section>
+<section id="g-code"><h2>Install the code</h2>
+<ol><li>Install the free Arduino IDE from <b>arduino.cc</b> on a computer.</li><li>Open <b>File, Preferences</b>. In <b>Additional boards manager URLs</b> paste the line for your board:<br><code>https://arduino.esp8266.com/stable/package_esp8266com_index.json</code> for NodeMCU<br><code>https://espressif.github.io/arduino-esp32/package_esp32_index.json</code> for ESP32</li><li>Open <b>Tools, Board, Boards Manager</b> and install <b>esp8266</b> (NodeMCU) or <b>esp32 by Espressif</b>.</li><li>Open the <b>Library Manager</b> and install <b>WebSockets</b> by Markus Sattler.</li><li>Open <b>RoboticArm.ino</b> from the ZIP file.</li><li>Connect the board by USB. Choose <b>NodeMCU 1.0 (ESP-12E Module)</b> or <b>ESP32 Dev Module</b>, and its port.</li><li>Press <b>Upload</b>. If an ESP32 stays at "Connecting", hold its BOOT button until the upload starts.</li></ol>
+<p>No port in the list? Try another USB cable, because some only charge. Then install the CH340 or CP2102 driver, whichever USB chip your board has.</p></section>
+<section id="g-man"><h2>Manual mode</h2><p>You control the arm yourself.</p>
+<ul><li><b>Left joystick:</b> base and shoulder. <b>Right joystick:</b> gripper and elbow. Push further to move faster.</li><li><b>Sliders:</b> send one joint to an exact angle.</li><li><b>Speed:</b> tap to change the top speed of the joysticks.</li><li><b>Record:</b> press it, move the arm, then press <b>Finish</b>. It keeps up to 90 seconds, even after power off. A new recording replaces the old one.</li><li><b>Play:</b> repeats your recording. Turn on <b>Loop</b> to keep repeating it.</li><li><b>Stop:</b> stops the arm at once.</li></ul></section>
+<section id="g-auto"><h2>Auto mode</h2><p>The arm moves by itself, using two saved programs.</p>
+<ul><li><b>Run both:</b> plays Program 1, then Program 2, and repeats until you press <b>Stop</b>.</li><li><b>Run</b> on one program repeats only that program.</li><li><b>Built-in programs:</b> Program 1 is pick and place. Program 2 is a wave.</li><li><b>Use my recording:</b> record a movement in Manual, then save it as Program 1 or 2.</li><li><b>Restore:</b> brings the built-in program back.</li></ul>
+<p>Set the joint limits first and watch the first run closely. Auto keeps running even if the phone or PC disconnects. To stop it then, reconnect and press Stop, or switch off the servo supply.</p></section>
+<section id="g-keys"><h2>Keyboard and game controller</h2>
+<table><tr><th>Action</th><th>Keyboard</th><th>Game controller</th></tr><tr><td>Base</td><td>A, D</td><td>Left stick or D-pad ↔</td></tr><tr><td>Shoulder</td><td>W, S</td><td>Left stick or D-pad ↕</td></tr><tr><td>Elbow</td><td>↑, ↓</td><td>Right stick ↕</td></tr><tr><td>Gripper</td><td>←, →</td><td>Right stick ↔</td></tr><tr><td>Close, open claw</td><td>C, O</td><td>A, B</td></tr><tr><td>Record, finish</td><td>R</td><td>X</td></tr><tr><td>Play</td><td>P</td><td>Y</td></tr><tr><td>Home</td><td>H</td><td>Start</td></tr><tr><td>Speed</td><td>−, +</td><td>LB, RB</td></tr><tr><td>Stop</td><td>Space or Esc</td><td>Back</td></tr></table>
+<p>Connect the controller by USB or Bluetooth, then press any of its buttons once. Button names are for an Xbox type controller.</p></section>
+<section id="g-lim"><h2>Set the limits</h2>
+<ol><li>Open <b>Setup</b>. Move one joint slowly with its slider.</li><li>Stop just before the arm touches anything and press <b>Save min</b>. Do the same on the other side with <b>Save max</b>.</li><li>Press <b>Full 0–180°</b> if you need more travel, then set the limits again.</li><li>For the gripper, stop where the moving claw just meets the fixed claw.</li><li>If a stick moves the wrong way, press <b>Flip direction</b>. If the claw buttons are reversed, press <b>Swap open/close</b>.</li></ol></section>
+<section id="g-fix"><h2>If something is wrong</h2>
+<table><tr><th>Problem</th><th>Try this</th></tr><tr><td>App does not connect</td><td>Check that you are on the RoboticArm Wi-Fi. On a phone, turn mobile data off.</td></tr><tr><td>Servos shake or the board restarts</td><td>Use a stronger 5 V supply, add the capacitor and check the common GND.</td></tr><tr><td>One servo does not move</td><td>Check its signal pin, then check that its limits are not too close together.</td></tr><tr><td>A servo hums or gets hot</td><td>It is pushing against something. Press Stop and make its limits smaller.</td></tr><tr><td>Auto is not available</td><td>Upload the newest RoboticArm.ino.</td></tr></table></section>
+</div></dialog>
+
+<dialog id="dcon"><h2>Connect to the arm</h2>
+<ol><li>Switch on the ESP32 or NodeMCU.</li><li>Join its Wi-Fi hotspot. The name is <b>RoboticArm</b> and the password is <b>arm12345</b>, unless you changed them.</li><li>If your device says there is no internet, stay connected.</li></ol>
+<div class="row"><label for="addr">Address</label><input id="addr" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+<div class="row"><button id="wifi" style="flex:1">Open Wi-Fi settings</button><button id="go" style="flex:1;background:var(--go);color:#fff">Connect</button></div>
+</dialog>
+
+<dialog id="dset"><h2>Joysticks</h2><p>Choose which joint each direction moves.</p><div class="maps" id="maps"></div>
+<h2>Joint limits</h2><p>Move a joint, then save that angle as its limit. Go in small steps and stop before anything touches.</p><div id="cl"></div>
+<button class="done">Done</button></dialog>
+
+<dialog id="about"><div><img id="al" alt="Robotic arm logo"><div><h2>Robotic Arm Controller</h2><p>Version 3.0, for ESP32 and NodeMCU</p>
+<dl><dt>Made by</dt><dd>Fahad Mahmood and Ubaidur Rahman</dd><dt>Company</dt><dd>UR Frequency</dd><dt>Special thanks to</dt><dd>Claude AI</dd></dl></div></div>
+<button class="done">Done</button></dialog>
+
+<script>
+var $=function(i){return document.getElementById(i)},app=$('app'),all=function(q){return document.querySelectorAll(q)};
+$('al').src=document.querySelector('header img').src;
+var ws,cfg=[],mode=0,up=false,lastRx=0,loop=false,has=0,live=[],grip=-1;
+var speed=60,tab='m',prog=null,auto=0,slot=0,tabT=0,pad=[0,0,0,0],padB=[];
+var axis=[0,0,0,0],keyv=[0,0,0,0],active=0,hold=[],sq={},map=[0,1,3,2];
+var NAMES=['Ready','Recording','Moving to start','Playing'],AX=['Left stick ↔','Left stick ↕','Right stick ↔','Right stick ↕'];
+function load(k,d){try{return localStorage.getItem(k)||d}catch(e){return d}}
+function save(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+var page=/^http/.test(location.protocol)?location.hostname:'';
+var host=page&&page!='localhost'?page:load('host','192.168.4.1');
+function lab(id,t){$(id).querySelector('span').textContent=t}
+function tx(s){if(ws&&ws.readyState==1)ws.send(s)}
+function secs(ms){return (ms/1000).toFixed(1)+' s'}
+
+/* ---------- connection ---------- */
+function connect(){
+  var w;lastRx=Date.now();
+  try{w=ws=new WebSocket('ws://'+(/:\d+$/.test(host)?host:host+':81')+'/')}catch(e){ws=null;return}
+  w.onmessage=function(e){
+    if(w!==ws)return;
+    lastRx=Date.now();var m;try{m=JSON.parse(e.data)}catch(x){return}
+    if(m.cfg){cfg=m.cfg;prog=m.prog||null;build();cards()}else if(m.p&&cfg.length)state(m);
+  };
+  w.onclose=function(){if(w===ws){down();setTimeout(function(){if(w===ws)connect()},700)}};
+}
+function reconnect(){var o=ws;connect();down();if(o)try{o.close()}catch(e){}}
+function down(){up=false;mode=0;auto=0;look();cards();$('mt').textContent='Not connected, tap here';$('tag').textContent='Demo';buttons()}
+setInterval(function(){if(Date.now()-lastRx>3000)reconnect()},1000);
+
+/* ---------- joints, built from what the controller reports ---------- */
+var shape='';
+function build(){
+  var s=cfg.map(function(c){return c.n}).join('|');
+  if(s!=shape){
+    shape=s;hold=cfg.map(function(){return 0});sq={};
+    grip=cfg.findIndex(function(c){return /grip|claw/i.test(c.n)});
+    var rest=cfg.map(function(c,i){return i}).filter(function(i){return i!=grip});
+    var at=function(k){return k<rest.length?rest[k]:-1};
+    map=[at(0),at(1),grip>=0?grip:at(3),at(2)];
+    try{var m=JSON.parse(load('map:'+s,'null'));if(m&&m.length==4&&m.every(function(v){return v>=-1&&v<cfg.length}))map=m}catch(e){}
+    $('joints').innerHTML='';$('cl').innerHTML='';$('maps').innerHTML='';
+    cfg.forEach(function(c,i){
+      $('joints').appendChild(row(c,i));
+      var d=document.createElement('div');d.className='c';
+      d.innerHTML='<div class="h"><b></b><span></span></div><section></section>';
+      d.querySelector('b').textContent=c.n;
+      var r=row(c,i),sec=d.querySelector('section');d.insertBefore(r,sec);r.firstChild.textContent='Move';
+      [['Save min','lo'],['Save max','hi'],['Save home','home'],['Full 0–180°','full'],[i==grip?'Swap open/close':'Flip direction','rev']].forEach(function(b){
+        var e=document.createElement('button');e.textContent=b[0];
+        e.onclick=function(){tx('C,'+i+','+b[1])};sec.appendChild(e);
+      });
+      $('cl').appendChild(d);
+    });
+    AX.forEach(function(t,k){
+      var l=document.createElement('label'),q=document.createElement('select');l.textContent=t;
+      [{n:'Nothing'}].concat(cfg).forEach(function(c,i){var o=document.createElement('option');o.value=i-1;o.textContent=c.n;q.appendChild(o)});
+      q.value=map[k];q.onchange=function(){map[k]=+q.value;save('map:'+shape,JSON.stringify(map));labels()};
+      l.appendChild(q);$('maps').appendChild(l);
+    });
+    labels();
+  }
+  cfg.forEach(function(c,i){
+    all('input[data-i="'+i+'"]').forEach(function(r){r.min=c.lo;r.max=c.hi;if(!up)r.value=c.home});
+    $('cl').children[i].querySelector('.h span').textContent=c.lo+'° to '+c.hi+'°, home '+c.home+'°'+(c.rev?', flipped':'');
+  });
+}
+function row(c,i){
+  var d=document.createElement('label');d.className='j';
+  d.innerHTML='<span></span><b data-b="'+i+'"></b><input type="range" step="0.5" data-i="'+i+'">';
+  d.firstChild.textContent=c.n;
+  var r=d.querySelector('input');
+  r.oninput=function(){hold[i]=Date.now()+600;sq[i]=r.value};
+  return d;
+}
+function labels(){
+  var n=function(k){return map[k]>=0&&cfg[map[k]]?cfg[map[k]].n:'Nothing'};
+  [0,1].forEach(function(s){$('l'+s).innerHTML='<div></div><div></div>';
+    $('l'+s).children[0].textContent='↔ '+n(s*2);$('l'+s).children[1].textContent='↕ '+n(s*2+1)});
+}
+/* sliders: send only the newest value, 25 times a second at most */
+setInterval(function(){for(var i in sq){tx('T,'+i+','+sq[i]);delete sq[i]}},40);
+
+function state(m){
+  if(!up&&$('dcon').open)$('dcon').close();
+  up=true;mode=m.m;has=m.d;live=m.p;
+  auto=m.a||0;slot=m.s||0;if(auto&&tab!='a'&&Date.now()>tabT)tab='a';look();cards();
+  var t=auto?'':mode==1?secs(m.t)+' of '+secs(m.x):mode==3?secs(m.t)+' of '+secs(m.d):mode==0&&m.d?secs(m.d)+' saved':'';
+  $('mt').textContent=auto?(mode==2?'Moving to start':'Auto, Program '+slot):NAMES[mode]+(t?', '+t:'');$('tag').textContent='Live';
+  $('prog').firstChild.style.width=(mode==1?100*m.t/m.x:mode==3?100*m.t/m.d:0)+'%';
+  var now=Date.now();
+  m.p.forEach(function(v,i){
+    all('b[data-b="'+i+'"]').forEach(function(b){b.textContent=v.toFixed(1)+'°'});
+    if(now>hold[i])all('input[data-i="'+i+'"]').forEach(function(r){r.value=v});
+  });
+  buttons();
+}
+function buttons(){
+  $('rec').disabled=!up||mode>1;lab('rec',mode==1?'Finish':'Record');
+  $('play').disabled=!up||mode!=0||!has;
+  $('stop').disabled=$('home').disabled=$('astop').disabled=$('ahome').disabled=!up;
+  $('gop').disabled=$('gcl').disabled=!up||mode>1||grip<0;
+  $('cal').disabled=!up||mode!=0;
+  all('input[data-i]').forEach(function(r){r.disabled=!up||mode>1});
+  if((!up||mode!=0)&&$('dset').open)$('dset').close();
+}
+
+/* ---------- buttons ---------- */
+function halt(){tx('X')}
+function look(){
+  app.className=(up?'on':'')+(mode==1?' recm':'')+(!up||mode>1?' lock':'')+(tab=='a'?' auto':'');
+  $('tm').setAttribute('aria-selected',tab=='m');$('ta').setAttribute('aria-selected',tab=='a');
+}
+/* leaving Auto hands control back to the person, so the running program stops */
+$('tm').onclick=function(){tab='m';if(auto){tabT=Date.now()+800;halt()}look()};
+$('ta').onclick=function(){tab='a';look()};
+var BUILT=['Pick and place: reach left, grip, carry to the right, release.','Wave: turn side to side, nod and open the claw.'];
+function cards(){
+  [1,2].forEach(function(n){
+    var own=prog&&prog[n-1],c=$('p'+n);
+    c.className='p'+(auto&&slot==n?' run':'');
+    c.querySelector('p').textContent=up&&!prog?'Upload the newest Arduino file to use Auto.':own?'Your own recording.':BUILT[n-1];
+    c.querySelector('[data-save]').disabled=!up||!prog||mode!=0||!has;
+    c.querySelector('[data-reset]').hidden=!own;c.querySelector('[data-reset]').disabled=mode!=0;
+  });
+  all('[data-run]').forEach(function(b){b.disabled=!up||!prog||mode==1||auto==+b.dataset.run});
+}
+all('[data-run]').forEach(function(b){b.onclick=function(){tx('A,'+b.dataset.run)}});
+all('[data-save]').forEach(function(b){b.onclick=function(){tx('W,'+b.dataset.save)}});
+all('[data-reset]').forEach(function(b){b.onclick=function(){tx('Z,'+b.dataset.reset)}});
+function setSpeed(v){speed=Math.max(20,Math.min(100,v));$('spd').querySelector('b').textContent=speed+'%'}
+$('spd').onclick=function(){setSpeed(speed>=100?20:speed+20)};
+function guide(id){
+  all('#gb section').forEach(function(s){s.className=s.id==id?'v':''});
+  all('#guide nav [data-g]').forEach(function(b){b.setAttribute('aria-current',b.dataset.g==id)});$('gb').scrollTop=0;
+}
+all('#guide nav [data-g]').forEach(function(b){b.onclick=function(){guide(b.dataset.g)}});
+document.querySelector('#guide .x').onclick=function(){$('guide').close()};
+$('gd').onclick=function(){$('guide').showModal()};guide('g-start');
+/* Android back button: close a window first */
+window.appBack=function(){var d=document.querySelector('dialog[open]');if(d)d.close();return !!d};
+function claw(open){var c=cfg[grip];if(c)tx('T,'+grip+','+(open!=!!c.rev?c.hi:c.lo))}
+$('rec').onclick=function(){tx(mode==1?'R,0':'R,1')};
+$('play').onclick=function(){tx('P,'+(loop?1:0))};
+$('stop').onclick=$('astop').onclick=halt;
+$('home').onclick=$('ahome').onclick=function(){tx('H')};
+$('gop').onclick=function(){claw(true)};
+$('gcl').onclick=function(){claw(false)};
+$('loop').onclick=function(){loop=!loop;this.setAttribute('aria-pressed',loop);tx('L,'+(loop?1:0))};
+$('cal').onclick=function(){$('dset').showModal()};
+$('ab').onclick=function(){$('about').showModal()};
+$('mode').onclick=function(){$('addr').value=host;$('dcon').showModal();$('go').focus()};
+$('go').onclick=function(){
+  var h=$('addr').value.trim().replace(/^\w+:\/\//,'').replace(/\/.*$/,'');
+  if(h){host=h;save('host',h)}
+  $('mt').textContent='Connecting';$('dcon').close();reconnect();
+};
+all('.done').forEach(function(b){b.onclick=function(){b.closest('dialog').close()}});
+all('dialog').forEach(function(d){d.addEventListener('click',function(e){if(e.target===d)d.close()})});
+if(window.Host&&Host.openWifi)$('wifi').onclick=function(){Host.openWifi()};else $('wifi').style.display='none';
+
+/* ---------- joysticks ---------- */
+function curve(v){var a=Math.min(1,Math.abs(v));if(a<.12)return 0;a=(a-.12)/.88;return Math.sign(v)*(a*.35+a*a*.65)}
+/* one = only the stronger direction moves, so the claw stays put while the elbow moves */
+function stick(s,one){
+  var el=$('s'+s),st=document.createElement('div'),kn=document.createElement('div'),tl=document.createElement('div');
+  st.className='st';kn.className='kn';tl.id='l'+s;st.innerHTML='<svg viewBox="0 0 100 100"><path d="M46 10l4-4 4 4M46 90l4 4 4-4M10 46l-4 4 4 4M90 46l4 4-4 4"/></svg>';st.appendChild(kn);el.appendChild(st);el.appendChild(tl);
+  var id=null,cx,cy,R;
+  function size(){var z=Math.max(90,Math.min(el.clientWidth-14,el.clientHeight-64,300));st.style.width=st.style.height=z+'px'}
+  new ResizeObserver(size).observe(el);size();
+  function mv(e){
+    var x=(e.clientX-cx)/R,y=(e.clientY-cy)/R,l=Math.hypot(x,y);if(l>1){x/=l;y/=l}
+    if(one){if(Math.abs(x)>Math.abs(y))y=0;else x=0}
+    kn.style.transform='translate('+x*R+'px,'+y*R+'px)';
+    axis[s*2]=curve(x);axis[s*2+1]=curve(-y);
+  }
+  function end(e){
+    if(id===null||(e&&e.pointerId!==id))return;
+    id=null;active--;st.classList.remove('held');kn.style.transform='';axis[s*2]=axis[s*2+1]=0;drive();
+  }
+  st.addEventListener('pointerdown',function(e){
+    if(id!==null||!up||mode>1)return;e.preventDefault();
+    id=e.pointerId;active++;st.classList.add('held');try{st.setPointerCapture(id)}catch(x){}
+    var r=st.getBoundingClientRect();cx=r.left+r.width/2;cy=r.top+r.height/2;R=r.width*.34;mv(e);drive();
+  });
+  st.addEventListener('pointermove',function(e){if(e.pointerId===id)mv(e)});
+  ['pointerup','pointercancel','lostpointercapture'].forEach(function(n){st.addEventListener(n,end)});
+  addEventListener('blur',function(){end()});
+  document.addEventListener('visibilitychange',function(){if(document.hidden)end()});
+}
+function drive(){
+  var v=cfg.map(function(){return 0});
+  for(var k=0;k<4;k++)if(map[k]>=0&&map[k]<v.length)v[map[k]]+=axis[k]+keyv[k]+pad[k];
+  tx('J,'+speed+','+v.map(function(x){return Math.round(100*Math.max(-1,Math.min(1,x)))}).join(','));
+}
+/* while a stick is held, repeat its value; the arm stops by itself if these stop arriving */
+setInterval(function(){var was=pad.some(Boolean);readPad();if(active>0||was||pad.some(Boolean)||keyv.some(Boolean))drive()},50);
+stick(0,false);stick(1,true);labels();
+
+/* ---------- keyboard ---------- */
+var KEYS={KeyA:[0,-1],KeyD:[0,1],KeyS:[1,-1],KeyW:[1,1],ArrowLeft:[2,-1],ArrowRight:[2,1],ArrowDown:[3,-1],ArrowUp:[3,1]};
+var ACT={KeyC:'gcl',KeyO:'gop',KeyR:'rec',KeyP:'play',KeyH:'home'};
+function press(id){if(tab=='m'&&!$(id).disabled)$(id).click()}
+addEventListener('keydown',function(e){
+  if(document.querySelector('dialog[open]')||e.ctrlKey||e.altKey||e.metaKey)return;
+  if(e.code=='Escape'||e.code=='Space'){e.preventDefault();halt();return}
+  if(document.activeElement.type=='range'&&/^Arrow/.test(e.code))return;
+  var k=KEYS[e.code];
+  if(k){e.preventDefault();if(!e.repeat&&up&&mode<2&&tab=='m'){keyv[k[0]]=k[1];drive()}return}
+  if(e.repeat)return;
+  if(ACT[e.code])press(ACT[e.code]);
+  else if(e.key=='+'||e.key=='=')setSpeed(speed+20);
+  else if(e.key=='-')setSpeed(speed-20);
+});
+/* after a mouse or finger lets go of a slider, the arrow keys go back to the arm */
+addEventListener('pointerup',function(){var a=document.activeElement;if(a&&a.type=='range')a.blur()});
+
+/* ---------- game controller ---------- */
+function readPad(){
+  pad=[0,0,0,0];
+  var list=navigator.getGamepads?navigator.getGamepads():[],p=null;
+  for(var i=0;i<list.length;i++)if(list[i]&&list[i].connected){p=list[i];break}
+  if(!p||!document.hasFocus()||document.hidden){padB=[];return}
+  var b=p.buttons.map(function(x){return x.pressed}),hit=function(n){return b[n]&&!padB[n]};
+  var first=!padB.length,dlg=document.querySelector('dialog[open]');
+  if(!first){
+    if(hit(8))halt();
+    if(!dlg){
+      if(hit(0))press('gcl');if(hit(1))press('gop');if(hit(2))press('rec');if(hit(3))press('play');
+      if(hit(9))press('home');if(hit(4))setSpeed(speed-20);if(hit(5))setSpeed(speed+20);
+    }
+  }
+  padB=b;
+  if(dlg||!up||mode>1||tab!='m')return;
+  var a=p.axes,x=a[2]||0,y=a[3]||0;if(Math.abs(x)>Math.abs(y))y=0;else x=0;
+  pad=[curve(a[0]||0)+(b[15]?1:0)-(b[14]?1:0),curve(-(a[1]||0))+(b[12]?1:0)-(b[13]?1:0),curve(x),curve(-y)];
+}
+addEventListener('gamepadconnected',function(){$('tag').title='Game controller connected'});
+function keyoff(){if(keyv.some(Boolean)){keyv=[0,0,0,0];drive()}}
+addEventListener('keyup',function(e){var k=KEYS[e.code];if(k&&keyv[k[0]]==k[1]){keyv[k[0]]=0;drive()}});
+addEventListener('blur',keyoff);
+document.addEventListener('contextmenu',function(e){e.preventDefault()});
+
+/* ---------- moving picture of the arm ---------- */
+var cv=$('cv'),g=cv.getContext('2d'),W=0,H=0,cur={base:90,shoulder:90,elbow:90,wrist:90,grip:.5};
+new ResizeObserver(function(){var d=Math.min(3,devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0)}).observe(cv);
+var calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function find(re){return cfg.findIndex(function(c){return re.test(c.n)})}
+function want(t){
+  if(!up){t=calm?0:t/1000;return{base:90+55*Math.sin(t*.6),shoulder:98+24*Math.sin(t*.9),elbow:92+30*Math.sin(t*.9+1.9),wrist:90,grip:.5+.5*Math.sin(t*1.8)}}
+  var v=function(re,d){var i=find(re);return i>=0&&live[i]!=null?live[i]:d},c=cfg[grip],o=.5;
+  if(c&&live[grip]!=null){o=(live[grip]-c.lo)/((c.hi-c.lo)||1);if(c.rev)o=1-o}
+  return{base:v(/base|waist/i,90),shoulder:v(/shoulder/i,90),elbow:v(/elbow/i,90),wrist:v(/wrist/i,90),grip:o};
+}
+function draw(t){
+  requestAnimationFrame(draw);
+  if(!W||!H||document.hidden)return;
+  var w=want(t),D=Math.PI/180;for(var k in cur)cur[k]+=(w[k]-cur[k])*.18;
+  g.clearRect(0,0,W,H);
+  var yaw=(cur.base-62)*D,tilt=.34,S=Math.min(W/2.45,H/2.35),ox=W/2-S*.62*Math.cos(yaw),oy=Math.min(H-S*.45,H/2+S*.72);
+  /* r = reach from the centre, h = height, in arm lengths; the camera looks slightly down */
+  function P(r,h){return[ox+S*r*Math.cos(yaw),oy-S*h*Math.cos(tilt)+S*r*Math.sin(yaw)*Math.sin(tilt)]}
+  function line(a,b,wd,c){g.strokeStyle=c;g.lineWidth=wd*S;g.lineCap='round';g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()}
+  function link(a,b,wd){line(a,b,wd,'#1d2326');line(a,b,wd*.3,'#2fb60a')}
+  function joint(p,r){[['#1d2326',1],['#54e00a',.72],['#1d2326',.42]].forEach(function(q){g.fillStyle=q[0];g.beginPath();g.arc(p[0],p[1],r*S*q[1],0,7);g.fill()})}
+  function disc(y,rx,ht,c,top){var ry=rx*Math.sin(tilt)*S;rx*=S;ht*=S;g.fillStyle=c;g.beginPath();g.ellipse(ox,y,rx,ry,0,0,Math.PI);g.lineTo(ox-rx,y-ht);g.ellipse(ox,y-ht,rx,ry,0,Math.PI,0);g.closePath();g.fill();g.fillStyle=top;g.beginPath();g.ellipse(ox,y-ht,rx,ry,0,0,7);g.fill()}
+  g.strokeStyle='#b9c6b3';g.lineWidth=1;[1.1,1.6].forEach(function(q){g.beginPath();g.ellipse(ox,oy+S*.2,q*S,q*S*Math.sin(tilt),0,0,7);g.stroke()});
+  disc(oy+S*.2,.62,.1,'#1d2326','#3a4448');
+  disc(oy+S*.1,.42,.12,'#1c8a0c','#54e00a');
+  var a=cur.shoulder*D,b=a+(cur.elbow-180)*D,c=b+(cur.wrist-90)*D;
+  var s=[0,.2],e=[s[0]+.85*Math.cos(a),s[1]+.85*Math.sin(a)],f=[e[0]+.7*Math.cos(b),e[1]+.7*Math.sin(b)];
+  var ps=P(s[0],s[1]),pe=P(e[0],e[1]),pf=P(f[0],f[1]);
+  line(P(0,0),ps,.26,'#1d2326');
+  /* claw: the lower finger is fixed, the upper one turns with the servo */
+  function finger(sd,turn,col){
+    var q=[[.1,.05],[.2,.19],[.42,.13]].map(function(v){
+      var x=v[0],y=v[1]*sd,dx=x-.1,dy=y-.05*sd,ca=Math.cos(turn),sa=Math.sin(turn);x=.1+dx*ca-dy*sa;y=.05*sd+dx*sa+dy*ca;
+      return P(f[0]+x*Math.cos(c)-y*Math.sin(c),f[1]+x*Math.sin(c)+y*Math.cos(c))});
+    g.lineJoin='round';g.lineCap='round';
+    [['#1d2326',.1],[col,.035]].forEach(function(z){g.strokeStyle=z[0];g.lineWidth=z[1]*S;g.beginPath();q.forEach(function(p,i){i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1])});g.stroke()});
+  }
+  finger(-1,0,'#8b989d');finger(1,-.42+cur.grip*1.05,'#54e00a');
+  link(ps,pe,.2);link(pe,pf,.15);
+  joint(ps,.2);joint(pe,.16);joint(pf,.11);
+}
+requestAnimationFrame(draw);
+cfg=['Base','Shoulder','Elbow','Gripper'].map(function(n,i){return{n:n,lo:i==3?60:10,hi:i==3?120:170,home:90,rev:0}});
+build();down();connect();
+</script>
+</body>
+</html>

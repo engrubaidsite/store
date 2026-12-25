@@ -1,0 +1,108 @@
+{
+  "name": "robotic-arm",
+  "productName": "Robotic Arm Controller",
+  "version": "3.0.0",
+  "description": "Robotic Arm Controller for ESP32 and NodeMCU. Made in UR Frequency.",
+  "main": "main.js",
+  "author": {
+    "name": "Ubaid UR Rehman",
+    "email": "ubaidurrehman@urubaid.site"
+  },
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --linux"
+  },
+  "build": {
+    "appId": "com.urfrequency.roboticarm",
+    "productName": "Robotic Arm Controller",
+    "copyright": "Fahad Mahmood and Ubaidur Rahman, UR Frequency",
+    "directories": {
+      "output": "out",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**",
+      "build/icon.png"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Robotic Arm Controller",
+      "runAfterFinish": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "RoboticArm-Setup.${ext}"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "Utility",
+      "synopsis": "Robotic Arm Controller",
+      "description": "Control a robotic arm on an ESP32 or NodeMCU over its own Wi-Fi hotspot.",
+      "maintainer": "Ubaid UR Rehman <ubaidurrehman@urubaid.site>",
+      "artifactName": "RoboticArm-${arch}.${ext}",
+      "executableName": "robotic-arm"
+    },
+    "deb": {
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libsecret-1-0"
+      ]
+    },
+    "portable": {
+      "artifactName": "RoboticArm-Portable.${ext}"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/engrubaidsite/store.git"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  }
+}

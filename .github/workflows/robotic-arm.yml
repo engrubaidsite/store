@@ -1,0 +1,104 @@
+name: Robotic Arm apps
+
+# Builds Robotic Arm Controller for Windows and Linux, each on its own kind of machine, then
+# puts them with the Android app into the "robotic-arm" release.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "robotic-arm/**"
+      - ".github/workflows/robotic-arm.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build for ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows
+            target: --win
+          - os: ubuntu-latest
+            label: Linux
+            target: --linux
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        working-directory: robotic-arm
+        run: npm install --no-audit --no-fund
+
+      - name: Build
+        working-directory: robotic-arm
+        run: npx electron-builder ${{ matrix.target }} --publish never
+
+      - name: Install it and open it (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: robotic-arm
+        run: |
+          Start-Process -Wait out\RoboticArm-Setup.exe -ArgumentList '/S'
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Robotic Arm Controller.exe' | Select-Object -First 1
+          if (-not $exe) { throw 'Not installed' }
+          node smoke-test.js $exe.FullName
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: Install it and open it (Linux)
+        if: runner.os == 'Linux'
+        working-directory: robotic-arm
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb ./out/RoboticArm-amd64.deb
+          xvfb-run -a node smoke-test.js robotic-arm
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: robotic-arm-${{ matrix.label }}
+          path: |
+            robotic-arm/out/*.exe
+            robotic-arm/out/*.deb
+            robotic-arm/out/*.AppImage
+          if-no-files-found: error
+
+  release:
+    name: Publish the downloads
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: built
+
+      - name: Gather every app
+        run: |
+          mkdir -p assets
+          find built -type f \( -name '*.exe' -o -name '*.deb' -o -name '*.AppImage' \) \
+            -exec cp {} assets/ \;
+          cp robotic-arm/android/RoboticArm.apk assets/
+          cp robotic-arm/arduino/RoboticArm/RoboticArm.ino assets/
+          cp robotic-arm/RoboticArm-Manual.pdf assets/
+          ls -la assets
+
+      - name: Put them in the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="Robotic Arm Controller for Android, Windows and Linux. This release always holds the newest build, so the download links stay the same."
+          if gh release view robotic-arm >/dev/null 2>&1; then
+            gh release upload robotic-arm assets/* --clobber
+          else
+            gh release create robotic-arm assets/* --title "Robotic Arm Controller" --notes "$NOTES"
+          fi
