@@ -48,11 +48,26 @@ jobs:
         shell: pwsh
         working-directory: robotic-arm
         run: |
-          Start-Process -Wait out\RoboticArm-Setup.exe -ArgumentList '/S'
-          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Robotic Arm Controller.exe' | Select-Object -First 1
-          if (-not $exe) { throw 'Not installed' }
-          node smoke-test.js $exe.FullName
-          if ($LASTEXITCODE) { exit 1 }
+          $dir = "$env:LOCALAPPDATA\Programs"
+          foreach ($n in 1..5) {
+            $began = Get-Date
+            $p = Start-Process -Wait -PassThru out\RoboticArm-Setup.exe -ArgumentList '/S'
+            $took = [int]((Get-Date) - $began).TotalSeconds
+            $exe = Get-ChildItem $dir -Recurse -Filter 'Robotic Arm Controller.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+            Write-Host "INSTALL $n exit=$($p.ExitCode) seconds=$took found=$($exe.FullName)"
+            if (-not $exe) {
+              Get-ChildItem $dir -Recurse -Depth 2 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "INSTALL left: $($_.FullName)" }
+              Get-Process | Where-Object { $_.Path -like '*Robotic*' } | ForEach-Object { Write-Host "INSTALL running: $($_.Path)" }
+              throw 'Not installed'
+            }
+            node smoke-test.js $exe.FullName
+            if ($LASTEXITCODE) { exit 1 }
+            Start-Sleep 2
+            Get-Process 'Robotic Arm Controller' -ErrorAction SilentlyContinue | Stop-Process -Force
+            Start-Process -Wait (Join-Path $exe.DirectoryName 'Uninstall Robotic Arm Controller.exe') -ArgumentList '/S'
+            foreach ($t in 1..30) { if (-not (Test-Path $exe.FullName)) { break }; Start-Sleep 1 }
+            if (Test-Path $exe.FullName) { throw 'Not uninstalled' }
+          }
 
       - uses: actions/upload-artifact@v4
         with:
