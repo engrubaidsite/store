@@ -1,0 +1,83 @@
+name: Hisab Cash apps
+
+# Builds Hisab Cash for Windows and Linux, each on its own kind of machine, then
+# puts them with the Android app into the "hisab-cash" release.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "hisab-cash/**"
+      - ".github/workflows/hisab-cash.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build for ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows
+            target: --win
+          - os: ubuntu-latest
+            label: Linux
+            target: --linux
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        working-directory: hisab-cash
+        run: npm install --no-audit --no-fund
+
+      - name: Build
+        working-directory: hisab-cash
+        run: npx electron-builder ${{ matrix.target }} --publish never
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hisab-cash-${{ matrix.label }}
+          path: |
+            hisab-cash/out/*.exe
+            hisab-cash/out/*.deb
+            hisab-cash/out/*.AppImage
+          if-no-files-found: error
+
+  release:
+    name: Publish the downloads
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: built
+
+      - name: Gather every app
+        run: |
+          mkdir -p assets
+          find built -type f \( -name '*.exe' -o -name '*.deb' -o -name '*.AppImage' \) \
+            -exec cp {} assets/ \;
+          cp hisab-cash/android/Hisab-Cash.apk assets/
+          ls -la assets
+
+      - name: Put them in the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="Hisab Cash for Android, Windows and Linux. This release always holds the newest build, so the download links stay the same."
+          if gh release view hisab-cash >/dev/null 2>&1; then
+            gh release upload hisab-cash assets/* --clobber
+          else
+            gh release create hisab-cash assets/* --title "Hisab Cash" --notes "$NOTES"
+          fi

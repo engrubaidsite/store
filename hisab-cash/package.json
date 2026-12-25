@@ -1,0 +1,72 @@
+{
+  "name": "hisab-cash",
+  "productName": "Hisab Cash",
+  "version": "1.2.0",
+  "description": "Hisab Cash - your money book. Offline, your data stays on your computer. Made in UR Frequency.",
+  "main": "main.js",
+  "author": {
+    "name": "Ubaid UR Rehman",
+    "email": "ubaidurrehman@urubaid.site"
+  },
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --linux"
+  },
+  "build": {
+    "appId": "com.urfrequency.hisabcash",
+    "productName": "Hisab Cash",
+    "copyright": "Owner Ubaid UR Rehman, UR Frequency",
+    "directories": {
+      "output": "out",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**",
+      "build/icon.png"
+    ],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "build/icon.ico",
+      "artifactName": "Hisab-Cash-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Hisab Cash",
+      "runAfterFinish": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "deleteAppDataOnUninstall": false
+    },
+    "linux": {
+      "target": [
+        { "target": "deb", "arch": ["x64"] },
+        { "target": "AppImage", "arch": ["x64"] }
+      ],
+      "icon": "build/icon.png",
+      "category": "Office;Finance",
+      "synopsis": "Hisab Cash money book",
+      "description": "Hisab Cash - write your income, expenses and debts. Works offline; your data stays on your computer.",
+      "maintainer": "Ubaid UR Rehman <ubaidurrehman@urubaid.site>",
+      "artifactName": "Hisab-Cash-${arch}.${ext}"
+    },
+    "deb": {
+      "depends": ["libgtk-3-0", "libnotify4", "libnss3", "libxss1", "libxtst6", "xdg-utils", "libatspi2.0-0", "libsecret-1-0"]
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/engrubaidsite/store.git"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  }
+}
