@@ -1,0 +1,87 @@
+{
+  "name": "mailnex",
+  "productName": "MailNex",
+  "version": "2.0.0",
+  "description": "MailNex - your email (Gmail, Outlook, Hotmail, Proton, Amelu, any IMAP/POP) in its own app. Made in UR Frequency.",
+  "main": "main.js",
+  "author": {
+    "name": "Ubaid UR Rehman",
+    "email": "ubaidurrehman@urubaid.site"
+  },
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --linux"
+  },
+  "build": {
+    "appId": "com.urfrequency.mailnex",
+    "productName": "MailNex",
+    "copyright": "Owner Ubaid UR Rehman, UR Frequency",
+    "directories": {
+      "output": "out",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "loading.html",
+      "build/icon.png",
+      "build/logo.png"
+    ],
+    "extraResources": [
+      { "from": "backend", "to": "backend", "filter": ["**/*"] },
+      { "from": "python", "to": "python", "filter": ["**/*"] }
+    ],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "build/icon.ico",
+      "artifactName": "MailNex-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "MailNex",
+      "runAfterFinish": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "include": "build/installer.nsh",
+      "deleteAppDataOnUninstall": false
+    },
+    "linux": {
+      "target": [
+        { "target": "deb", "arch": ["x64"] },
+        { "target": "rpm", "arch": ["x64"] },
+        { "target": "AppImage", "arch": ["x64"] }
+      ],
+      "icon": "build/icon.png",
+      "category": "Network;Email",
+      "synopsis": "MailNex email",
+      "description": "MailNex - your email in its own app: Gmail, Outlook and Hotmail (Microsoft sign-in), Proton Mail (with Bridge), Amelu and any IMAP/POP mailbox. New-mail alerts, attachments to Downloads.",
+      "maintainer": "Ubaid UR Rehman <ubaidurrehman@urubaid.site>",
+      "executableName": "mailnex",
+      "artifactName": "MailNex-${arch}.${ext}",
+      "desktop": {
+        "StartupWMClass": "MailNex",
+        "Keywords": "mail;email;imap;pop;smtp;gmail;outlook;hotmail;proton;"
+      }
+    },
+    "deb": {
+      "depends": ["libgtk-3-0", "libnotify4", "libnss3", "libxss1", "libxtst6", "xdg-utils", "libatspi2.0-0", "libsecret-1-0"]
+    },
+    "rpm": {
+      "fpm": ["--rpm-rpmbuild-define", "_build_id_links none"]
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/engrubaidsite/store.git"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  }
+}

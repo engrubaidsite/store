@@ -1,0 +1,225 @@
+name: MailNex apps
+
+# Builds MailNex for Windows 10/11, Windows 7/8/8.1 and Linux, each with its own engine
+# built in, checks that each one starts, then puts them with the Android app into the
+# "mailnex" release. The download links stay the same for every new build.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mailnex/**"
+      - ".github/workflows/mailnex.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: Build for ${{ matrix.label }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Windows 10 and 11
+            python: "3.13"
+            electron: ""
+            nsh: build/installer.nsh
+            artifact: MailNex-Setup
+            ucrt: "false"
+          - label: Windows 7 and 8
+            python: "3.8"
+            electron: "22.3.27"
+            nsh: build/installer-win7.nsh
+            artifact: MailNex-Setup-Windows7
+            ucrt: "true"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Bundle the official signed Python engine runtime
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $ver  = python -c "import platform; print(platform.python_version())"
+          $tag  = python -c "import sys; print('%d%d' % sys.version_info[:2])"
+          $rt = "mailnex\python"
+          New-Item -ItemType Directory -Force $rt | Out-Null
+          Invoke-WebRequest "https://www.python.org/ftp/python/$ver/python-$ver-embed-amd64.zip" -OutFile embed.zip
+          Expand-Archive embed.zip -DestinationPath $rt -Force
+          Add-Content "$rt\python$tag._pth" "..\backend"
+          if ("${{ matrix.ucrt }}" -eq "true") {
+            # Windows 7 PCs may not have the Universal C Runtime: ship Microsoft's app-local copy
+            $ucrt = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Redist" -Recurse -Filter ucrtbase.dll -ErrorAction SilentlyContinue |
+              Where-Object { $_.DirectoryName -match '\\ucrt\\DLLs\\x64$' } | Sort-Object FullName -Descending | Select-Object -First 1
+            if (-not $ucrt) { throw "Universal C Runtime redistributable not found" }
+            Copy-Item "$($ucrt.DirectoryName)\*.dll" $rt -Force
+          }
+          python -m pip install --disable-pip-version-check --quiet certifi
+          Copy-Item (python -c "import certifi; print(certifi.where())") "mailnex\backend\cacert.pem"
+          $pkg = Get-Content mailnex\package.json -Raw | ConvertFrom-Json
+          Set-Content "mailnex\backend\_nx_version.py" ('VERSION = "' + $pkg.version + '"') -Encoding ascii
+          foreach ($f in "python.exe", "python$tag.dll") {
+            $sig = Get-AuthenticodeSignature "$rt\$f"
+            Write-Host ("{0,-14} {1}  {2}" -f $f, $sig.Status, $sig.SignerCertificate.Subject)
+          }
+          & "$rt\python.exe" -c "import sys, ssl, sqlite3, _nx_version; print(sys.version, ssl.OPENSSL_VERSION, _nx_version.VERSION)"
+          if ($LASTEXITCODE -ne 0) { throw "bundled Python can't start" }
+
+      - name: Install dependencies
+        working-directory: mailnex
+        run: npm install --no-audit --no-fund
+
+      - name: Build
+        working-directory: mailnex
+        shell: bash
+        run: |
+          extra=()
+          if [ -n "${{ matrix.electron }}" ]; then extra+=("-c.electronVersion=${{ matrix.electron }}"); fi
+          npx electron-builder --win --publish never "${extra[@]}" \
+            '-c.nsis.include=${{ matrix.nsh }}' '-c.win.artifactName=${{ matrix.artifact }}.${ext}'
+          ls -la out
+
+      - name: Check the app starts
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP "smoke.json"
+          $env:MAILNEX_SMOKE_OUT = $out
+          $env:MAILNEX_SMOKE_SHOT = Join-Path $env:RUNNER_TEMP "shot.png"
+          $p = Start-Process -FilePath "mailnex\out\win-unpacked\MailNex.exe" -ArgumentList "--smoke-test" -PassThru
+          if (-not $p.WaitForExit(150000)) { Stop-Process -Id $p.Id -Force; throw "MailNex didn't finish its self-test" }
+          Get-Content $out
+          $r = Get-Content $out -Raw | ConvertFrom-Json
+          Get-Content "$env:APPDATA\MailNex\app\engine.log" -ErrorAction SilentlyContinue | Select-Object -Last 10
+          if (-not $r.ok) { throw "self-test failed" }
+
+      - name: Scan with Microsoft Defender
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          if (-not (Test-Path $mp)) { exit 0 }
+          & $mp -SignatureUpdate | Select-Object -Last 2
+          & $mp -Scan -ScanType 3 -File "$pwd\mailnex\out\${{ matrix.artifact }}.exe" -DisableRemediation
+          Write-Host "Defender exit code $LASTEXITCODE (0 = clean, 2 = threat found)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mailnex-${{ matrix.artifact }}
+          path: |
+            mailnex/out/${{ matrix.artifact }}.exe
+            ${{ runner.temp }}/shot.png
+          if-no-files-found: error
+
+  linux:
+    name: Build for Linux
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Bundle a portable Python engine runtime
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          url=$(gh api repos/astral-sh/python-build-standalone/releases/latest --jq '.assets[].browser_download_url' \
+            | grep -E 'cpython-3\.12\.[0-9]+\+[0-9]+-x86_64-unknown-linux-gnu-install_only_stripped\.tar\.gz$' | head -1)
+          echo "Python: $url"
+          curl -fsSL "$url" | tar -xz -C mailnex
+          cd mailnex/python
+          rm -rf include share lib/pkgconfig lib/python3.12/test lib/python3.12/idlelib lib/python3.12/tkinter \
+                 lib/python3.12/turtledemo lib/python3.12/ensurepip lib/python3.12/lib2to3 lib/python3.12/config-3.12-* \
+                 lib/tcl* lib/tk* lib/itcl* lib/thread* lib/libtcl* lib/libtk* lib/python3.12/lib-dynload/_tkinter*
+          find . -name __pycache__ -prune -exec rm -rf {} +
+          cd ../..
+          python3 -m pip install --quiet certifi
+          cp "$(python3 -c 'import certifi; print(certifi.where())')" mailnex/backend/cacert.pem
+          printf 'VERSION = "%s"\n' "$(node -p "require('./mailnex/package.json').version")" > mailnex/backend/_nx_version.py
+          mailnex/python/bin/python3 -c "import sys, ssl, sqlite3; print(sys.version, ssl.OPENSSL_VERSION)"
+          du -sh mailnex/python
+
+      - name: Install dependencies
+        working-directory: mailnex
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q rpm xvfb imagemagick
+          npm install --no-audit --no-fund
+
+      - name: Build
+        working-directory: mailnex
+        run: |
+          npx electron-builder --linux --publish never
+          ls -la out
+
+      - name: Check the app starts
+        run: |
+          export HOME=$(mktemp -d) MAILNEX_SMOKE_OUT=$RUNNER_TEMP/smoke.json MAILNEX_SMOKE_SHOT=$RUNNER_TEMP/shot.png
+          unset XDG_CONFIG_HOME XDG_DATA_HOME
+          timeout 150 xvfb-run -a -s "-screen 0 1366x900x24" mailnex/out/linux-unpacked/mailnex --no-sandbox --smoke-test || true
+          cat $MAILNEX_SMOKE_OUT
+          tail -10 $HOME/.config/MailNex/app/engine.log || true
+          grep -q '"ok": true' $MAILNEX_SMOKE_OUT
+          dpkg-deb --info mailnex/out/MailNex-amd64.deb | head -20
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mailnex-linux
+          path: |
+            mailnex/out/*.deb
+            mailnex/out/*.rpm
+            mailnex/out/*.AppImage
+            ${{ runner.temp }}/shot.png
+          if-no-files-found: error
+
+  release:
+    name: Publish the downloads
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: built
+
+      - name: Gather every app
+        run: |
+          mkdir -p assets
+          find built -type f \( -name '*.exe' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) -exec cp {} assets/ \;
+          if [ -f mailnex/android/MailNex.apk ]; then cp mailnex/android/MailNex.apk assets/; fi
+          ls -la assets
+
+      - name: Put them in the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES=$(cat <<'EOF'
+          MailNex: your email in its own app. Gmail, Outlook and Hotmail (Microsoft sign-in), Proton Mail (with Proton Mail Bridge), Amelu and any IMAP/POP mailbox.
+
+          - **Windows 10 / 11:** MailNex-Setup.exe
+          - **Windows 7 / 8 / 8.1:** MailNex-Setup-Windows7.exe
+          - **Android:** MailNex.apk
+          - **Linux:** MailNex-amd64.deb (Ubuntu, Debian, Mint), MailNex-x86_64.rpm (Fedora), MailNex-x86_64.AppImage (any Linux)
+
+          This release always holds the newest build, so the download links stay the same.
+          EOF
+          )
+          if gh release view mailnex >/dev/null 2>&1; then
+            gh release edit mailnex --title "MailNex" --notes "$NOTES"
+            gh release upload mailnex assets/* --clobber
+          else
+            gh release create mailnex assets/* --title "MailNex" --notes "$NOTES"
+          fi
