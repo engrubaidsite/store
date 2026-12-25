@@ -1,0 +1,93 @@
+{
+  "name": "uraix",
+  "productName": "URAIX",
+  "version": "2.0.0",
+  "description": "URAIX - a product of UR Industries, made in UR Frequency",
+  "main": "main.js",
+  "author": {
+    "name": "Ubaid UR Rehman",
+    "email": "ubaidurrehman@urubaid.site"
+  },
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --linux"
+  },
+  "build": {
+    "appId": "com.urfrequency.uraix",
+    "productName": "URAIX",
+    "copyright": "A product of UR Industries, made in UR Frequency",
+    "directories": {
+      "output": "out",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "build/icon.png"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "URAIX-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "URAIX",
+      "runAfterFinish": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "deleteAppDataOnUninstall": false
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "Network;InstantMessaging",
+      "synopsis": "URAIX messenger",
+      "description": "URAIX - messaging, calls, work and media. A product of UR Industries, made in UR Frequency.",
+      "maintainer": "Ubaid UR Rehman <ubaidurrehman@urubaid.site>",
+      "artifactName": "uraix_${arch}.${ext}"
+    },
+    "deb": {
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libsecret-1-0"
+      ]
+    }
+  },
+  "homepage": "https://uraix.urubaid205.workers.dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/engrubaidsite/store.git"
+  }
+}

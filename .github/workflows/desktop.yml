@@ -1,0 +1,85 @@
+name: Desktop apps
+
+# Builds URAIX for Windows and Linux, each on its own kind of machine, then puts
+# every app into one release. Release downloads arrive with their proper names,
+# which files committed into the repository do not.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build for ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows
+            target: --win
+          - os: ubuntu-latest
+            label: Linux
+            target: --linux
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        working-directory: desktop
+        run: npm install --no-audit --no-fund
+
+      - name: Build
+        working-directory: desktop
+        run: npx electron-builder ${{ matrix.target }} --publish never
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uraix-${{ matrix.label }}
+          path: |
+            desktop/out/*.exe
+            desktop/out/*.deb
+            desktop/out/*.AppImage
+          if-no-files-found: error
+
+  release:
+    name: Publish the downloads
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: built
+
+      - name: Gather every app
+        run: |
+          mkdir -p assets
+          find built -type f \( -name '*.exe' -o -name '*.deb' -o -name '*.AppImage' \) \
+            -exec cp {} assets/ \;
+          # The phone app is kept in the repository, so take it along too.
+          [ -f URAIX.apk ] && cp URAIX.apk assets/
+          ls -la assets
+
+      - name: Put them in the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="The current URAIX apps. This release always holds the newest build, so the download links inside the app stay correct."
+          if gh release view uraix >/dev/null 2>&1; then
+            gh release upload uraix assets/* --clobber
+          else
+            gh release create uraix assets/* --title "URAIX" --notes "$NOTES"
+          fi
