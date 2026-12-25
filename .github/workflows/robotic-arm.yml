@@ -19,13 +19,13 @@ jobs:
         run: |
           if (-not (Test-Path 'C:\Program Files (x86)\NSIS\makensis.exe')) { Write-Host 'INSTALL no nsis here'; choco install nsis -y | Out-Null }
           Write-Host "INSTALL nsis $(& 'C:\Program Files (x86)\NSIS\makensis.exe' /VERSION)"
-          $env:SETUP_NAME='New-Setup.exe'; node installer/make-installer.js
-          foreach ($s in 'RoboticArm-Setup.exe','New-Setup.exe') { foreach ($n in 1..12) {
+          $env:SETUP_NAME='New-Setup.exe'; node installer/make-installer.js; if ($LASTEXITCODE) { exit 1 }
+          foreach ($s in 'New-Setup.exe') { foreach ($n in 1..30) {
             $p = Start-Process -Wait -PassThru "out\$s" -ArgumentList '/S'
             $e = Test-Path "$env:LOCALAPPDATA\Programs\*\Robotic Arm Controller.exe"
             Write-Host "INSTALL $s $n exit=$($p.ExitCode) found=$e"
             Get-ChildItem "$env:LOCALAPPDATA\Programs\*\Uninstall*.exe" | ForEach-Object { Start-Process -Wait $_.FullName -ArgumentList '/S' }
-            Start-Sleep 4
+            Start-Sleep 3
             Write-Host "INSTALL   left after uninstall: $((Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -File -ErrorAction SilentlyContinue | Where-Object FullName -like '*obotic*').Count)"
           } }
           foreach ($n in 1..10) {

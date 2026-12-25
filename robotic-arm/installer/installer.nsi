@@ -42,7 +42,7 @@ VIAddVersionKey "FileVersion" "${VERSION}"
 Section "Install"
   !insertmacro CloseApp
   SetOutPath "$INSTDIR"
-  File /r "${APP}/*.*"
+  File /r "${APP}${SEP}*.*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortCut "$DESKTOP\${NAME}.lnk" "$INSTDIR\${EXE}"
   CreateShortCut "$SMPROGRAMS\${NAME}.lnk" "$INSTDIR\${EXE}"

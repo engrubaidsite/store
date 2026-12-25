@@ -17,5 +17,5 @@ fs.writeFileSync(list, files.map(f => `Delete "$INSTDIR\\${win(f)}"`).concat(dir
 const candidates = [process.env.MAKENSIS, 'C:\\Program Files (x86)\\NSIS\\makensis.exe'].filter(f => f && fs.existsSync(f));
 const def = process.platform === 'win32' ? '/D' : '-D';
 const flag = process.platform === 'win32' ? '/V2' : '-V2';
-execFileSync(candidates[0] || 'makensis', [flag, `${def}APP=${app}`, `${def}LIST=${list}`, `${def}VERSION=${version}`,
+execFileSync(candidates[0] || 'makensis', [flag, `${def}APP=${app}`, `${def}SEP=${path.sep}`, `${def}LIST=${list}`, `${def}VERSION=${version}`,
   `${def}OUT=${path.join(root, 'out', process.env.SETUP_NAME || 'RoboticArm-Setup.exe')}`, 'installer.nsi'], { cwd: __dirname, stdio: 'inherit' });
