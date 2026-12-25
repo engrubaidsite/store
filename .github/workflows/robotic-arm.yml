@@ -43,13 +43,24 @@ jobs:
         working-directory: robotic-arm
         run: npx electron-builder ${{ matrix.target }} --publish never
 
+      # electron-builder's own setup program sometimes crashes before it installs
+      # anything, so the setup is made with a current NSIS and a short script.
+      - name: Make the Windows setup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: robotic-arm
+        run: |
+          if (-not (Test-Path 'C:\Program Files (x86)\NSIS\makensis.exe')) { choco install nsis -y }
+          node installer/make-installer.js
+          if ($LASTEXITCODE) { exit 1 }
+
       - name: Install it and open it (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         working-directory: robotic-arm
         run: |
           $dir = "$env:LOCALAPPDATA\Programs"
-          foreach ($n in 1..5) {
+          foreach ($n in 1..3) {
             $began = Get-Date
             $p = Start-Process -Wait -PassThru out\RoboticArm-Setup.exe -ArgumentList '/S'
             $took = [int]((Get-Date) - $began).TotalSeconds
@@ -64,7 +75,7 @@ jobs:
             if ($LASTEXITCODE) { exit 1 }
             Start-Sleep 2
             Get-Process 'Robotic Arm Controller' -ErrorAction SilentlyContinue | Stop-Process -Force
-            Start-Process -Wait (Join-Path $exe.DirectoryName 'Uninstall Robotic Arm Controller.exe') -ArgumentList '/S'
+            Start-Process -Wait (Join-Path $exe.DirectoryName 'Uninstall.exe') -ArgumentList '/S'
             foreach ($t in 1..30) { if (-not (Test-Path $exe.FullName)) { break }; Start-Sleep 1 }
             if (Test-Path $exe.FullName) { throw 'Not uninstalled' }
           }

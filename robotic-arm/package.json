@@ -30,12 +30,6 @@
     "win": {
       "target": [
         {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        },
-        {
           "target": "portable",
           "arch": [
             "x64"
@@ -43,20 +37,6 @@
         }
       ],
       "icon": "build/icon.ico"
-    },
-    "nsis": {
-      "oneClick": false,
-      "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true,
-      "shortcutName": "Robotic Arm Controller",
-      "runAfterFinish": true,
-      "installerIcon": "build/icon.ico",
-      "uninstallerIcon": "build/icon.ico",
-      "installerHeaderIcon": "build/icon.ico",
-      "deleteAppDataOnUninstall": false,
-      "artifactName": "RoboticArm-Setup.${ext}"
     },
     "linux": {
       "target": [
@@ -97,7 +77,10 @@
     },
     "portable": {
       "artifactName": "RoboticArm-Portable.${ext}"
-    }
+    },
+    "electronLanguages": [
+      "en-US"
+    ]
   },
   "repository": {
     "type": "git",
