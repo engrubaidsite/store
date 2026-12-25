@@ -2,7 +2,7 @@
 // Usage: node smoke-test.js <program> [arguments]
 const { spawn } = require('child_process');
 const [, , program, ...args] = process.argv;
-const app = spawn(program, [...args, '--remote-debugging-port=9333'], { stdio: 'ignore' });
+const app = spawn(program, [...args, '--remote-debugging-port=9333'], { stdio: ['ignore', 'inherit', 'inherit'] });
 let failed = null;
 app.on('error', e => { failed = e; });
 (async () => {
