@@ -89,5 +89,9 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/engrubaidsite/store.git"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
   }
 }
