@@ -54,14 +54,6 @@ jobs:
           node smoke-test.js $exe.FullName
           if ($LASTEXITCODE) { exit 1 }
 
-      - name: Install it and open it (Linux)
-        if: runner.os == 'Linux'
-        working-directory: robotic-arm
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q xvfb ./out/RoboticArm-amd64.deb
-          xvfb-run -a node smoke-test.js robotic-arm
-
       - uses: actions/upload-artifact@v4
         with:
           name: robotic-arm-${{ matrix.label }}
@@ -71,9 +63,43 @@ jobs:
             robotic-arm/out/*.AppImage
           if-no-files-found: error
 
+  try-linux:
+    name: Try it on ${{ matrix.os }}
+    needs: build
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04, ubuntu-26.04]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: robotic-arm-Linux
+          path: built
+
+      - name: Install the .deb and open it
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb ./built/RoboticArm-amd64.deb
+          xvfb-run -a node robotic-arm/smoke-test.js robotic-arm
+
+      - name: Remove it cleanly
+        run: |
+          sudo apt-get remove -y -q robotic-arm
+          test ! -e /etc/apparmor.d/robotic-arm
+          ! command -v robotic-arm
+
+      - name: Open the AppImage
+        continue-on-error: true
+        run: |
+          chmod +x built/RoboticArm-x86_64.AppImage
+          APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a node robotic-arm/smoke-test.js built/RoboticArm-x86_64.AppImage && echo "APPIMAGE OK"
+
   release:
     name: Publish the downloads
-    needs: build
+    needs: [build, try-linux]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

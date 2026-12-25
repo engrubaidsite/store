@@ -92,7 +92,8 @@
         "libatspi2.0-0",
         "libsecret-1-0"
       ],
-      "afterInstall": "build/after-install.sh"
+      "afterInstall": "build/after-install.sh",
+      "afterRemove": "build/after-remove.sh"
     },
     "portable": {
       "artifactName": "RoboticArm-Portable.${ext}"

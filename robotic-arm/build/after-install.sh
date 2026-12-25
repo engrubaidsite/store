@@ -6,8 +6,22 @@ else
     ln -sf '/opt/${sanitizedProductName}/${executable}' '/usr/bin/${executable}'
 fi
 
-# Ubuntu 23.10 and newer do not let ordinary programs create their own sandbox,
-# so the app needs this helper with root rights. Without it the app never opens.
+# Ubuntu 23.10 and newer block the sandbox of programs without an AppArmor
+# profile, and then the app never opens. This is the profile Ubuntu asks for.
+PROFILE='/etc/apparmor.d/${executable}'
+if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ] && hash apparmor_parser 2>/dev/null; then
+    cat > "$PROFILE" <<'END'
+abi <abi/4.0>,
+include <tunables/global>
+
+profile ${executable} "/opt/${sanitizedProductName}/${executable}" flags=(unconfined) {
+  userns,
+}
+END
+    apparmor_parser --replace --write-cache --skip-read-cache "$PROFILE" || rm -f "$PROFILE"
+fi
+
+# Older systems without user namespaces use this helper instead.
 chown root:root '/opt/${sanitizedProductName}/chrome-sandbox' || true
 chmod 4755 '/opt/${sanitizedProductName}/chrome-sandbox' || true
 
