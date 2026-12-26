@@ -36,8 +36,10 @@
     Quit
   ${EndIf}
   ${If} ${AtLeastWin10}
-    MessageBox MB_ICONINFORMATION|MB_YESNO "This is the MailNex setup for Windows 7, 8 and 8.1.$\r$\nOn Windows 10 and 11, MailNex-Setup.exe is newer and safer.$\r$\n$\r$\nInstall this one anyway?" /SD IDYES IDYES +2
+  ${AndIfNot} ${Silent}
+    MessageBox MB_ICONINFORMATION|MB_YESNO "This is the MailNex setup for Windows 7, 8 and 8.1.$\r$\nOn Windows 10 and 11, MailNex-Setup.exe is newer and safer.$\r$\n$\r$\nInstall this one anyway?" IDYES mailnex_win7_anyway
     Quit
+    mailnex_win7_anyway:
   ${EndIf}
   !insertmacro mailnexRemoveOldVersion
 !macroend
