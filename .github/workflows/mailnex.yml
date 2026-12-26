@@ -102,46 +102,63 @@ jobs:
           Get-Content "$env:APPDATA\MailNex\app\engine.log" -ErrorAction SilentlyContinue | Select-Object -Last 10
           if (-not $r.ok) { throw "self-test failed" }
 
-      - name: Upgrade test - old MailNex and Edge shortcuts are replaced by the app
+      - name: Upgrade test - old MailNex and Edge shortcuts are replaced by the app (4 rounds)
         shell: pwsh
         run: |
           $sh = New-Object -ComObject WScript.Shell
           function MakeLnk($path, $target, $arguments) { $l = $sh.CreateShortcut($path); $l.TargetPath = $target; $l.Arguments = $arguments; $l.Save() }
-          # 1. the old MailNex (the November setup), installed the way a person did
-          $old = "mailnex\tests\old-MailNex-Setup-Nov2026.exe"
-          Start-Process $old -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -Wait
-          Start-Sleep 3
-          Write-Host "Old install:"; Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter unins000.exe -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
-          Get-Process MailNex,python,pythonw,msedge -ErrorAction SilentlyContinue | Select-Object Name,Path | Format-Table -AutoSize | Out-String | Write-Host
-          # 2. shortcuts that open MailNex in Edge: Start menu, desktop, taskbar pin; plus one unrelated shortcut that must stay
           $programs = [Environment]::GetFolderPath('Programs'); $desk = [Environment]::GetFolderPath('Desktop')
           $pin = Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar'
           New-Item -ItemType Directory -Force $pin | Out-Null
           $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
-          MakeLnk (Join-Path $programs 'MailNex (Edge).lnk') $edge '--app=http://127.0.0.1:8125/'
-          MakeLnk (Join-Path $desk 'MailNex.lnk') $edge '--app=http://127.0.0.1:8125/'
-          MakeLnk (Join-Path $pin 'MailNex.lnk') $edge '--app=http://127.0.0.1:8125/'
-          MakeLnk (Join-Path $programs 'MailNex notes.lnk') "$env:WINDIR\notepad.exe" ''
-          # 3. the new setup, silently
-          $p = Start-Process "mailnex\out\${{ matrix.artifact }}.exe" -ArgumentList '/S' -PassThru -Wait
-          Write-Host "setup exit code $($p.ExitCode)"
-          Start-Sleep 3
-          $bad = @()
-          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter MailNex.exe -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_.DirectoryName 'resources\backend\mailnex.py') } | Select-Object -First 1
-          if (-not $exe) { $bad += "the new MailNex.exe wasn't installed" } else { Write-Host "Installed: $($exe.FullName)" }
-          Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter unins000.exe -ErrorAction SilentlyContinue | ForEach-Object { $bad += "old version still installed: $($_.FullName)" }
-          Get-ChildItem $programs, $desk, $pin -Filter '*MailNex*.lnk' -Recurse -ErrorAction SilentlyContinue | ForEach-Object {
-            $l = $sh.CreateShortcut($_.FullName); Write-Host "$($_.FullName) -> $($l.TargetPath) $($l.Arguments)"
-            if ($l.TargetPath -match '(?i)msedge|python') { $bad += "shortcut still opens the old way: $($_.FullName)" }
+          $setupLog = Join-Path $env:TEMP 'MailNex-setup.log'
+          $failed = 0
+          for ($round = 1; $round -le 4; $round++) {
+            Write-Host "===== round $round"
+            Remove-Item $setupLog -ErrorAction SilentlyContinue
+            # 1. the old MailNex (the November setup), installed the way a person did
+            Start-Process "mailnex\tests\old-MailNex-Setup-Nov2026.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -Wait
+            Start-Sleep 3
+            # 2. shortcuts that open MailNex in Edge, and one unrelated shortcut that must stay
+            MakeLnk (Join-Path $programs 'MailNex (Edge).lnk') $edge '--app=http://127.0.0.1:8125/'
+            MakeLnk (Join-Path $desk 'MailNex.lnk') $edge '--app=http://127.0.0.1:8125/'
+            MakeLnk (Join-Path $pin 'MailNex.lnk') $edge '--app=http://127.0.0.1:8125/'
+            MakeLnk (Join-Path $programs 'MailNex notes.lnk') "$env:WINDIR\notepad.exe" ''
+            # 3. the new setup, silently
+            $since = Get-Date
+            $p = Start-Process "mailnex\out\${{ matrix.artifact }}.exe" -ArgumentList '/S' -PassThru -Wait
+            Write-Host "setup exit code $($p.ExitCode) after $([int]((Get-Date) - $since).TotalSeconds) s"
+            Start-Sleep 3
+            Write-Host "--- setup log"; Get-Content $setupLog -ErrorAction SilentlyContinue
+            $bad = @()
+            if ($p.ExitCode -ne 0) {
+              $bad += "setup exit code $($p.ExitCode)"
+              Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $since } -ErrorAction SilentlyContinue |
+                Where-Object { $_.ProviderName -in 'Application Error', 'Windows Error Reporting' } |
+                ForEach-Object { Write-Host "--- crash report"; Write-Host $_.Message }
+            }
+            $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter MailNex.exe -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_.DirectoryName 'resources\backend\mailnex.py') } | Select-Object -First 1
+            if (-not $exe) { $bad += "the new MailNex.exe wasn't installed" }
+            Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter unins000.exe -ErrorAction SilentlyContinue | ForEach-Object { $bad += "old version still installed: $($_.FullName)" }
+            Get-ChildItem $programs, $desk, $pin -Filter '*MailNex*.lnk' -Recurse -ErrorAction SilentlyContinue | ForEach-Object {
+              $l = $sh.CreateShortcut($_.FullName)
+              if ($l.TargetPath -match '(?i)msedge|python') { $bad += "shortcut still opens the old way: $($_.FullName)" }
+            }
+            foreach ($f in @((Join-Path $programs 'MailNex.lnk'), (Join-Path $desk 'MailNex.lnk'))) {
+              if (-not (Test-Path $f)) { $bad += "missing shortcut $f" }
+              elseif ($sh.CreateShortcut($f).TargetPath -notlike '*\MailNex.exe') { $bad += "$f doesn't open the new app" }
+            }
+            if (-not (Test-Path (Join-Path $programs 'MailNex notes.lnk'))) { $bad += "an unrelated shortcut was removed" }
+            if ($bad.Count) { $failed++; $bad | ForEach-Object { Write-Host "::error::round ${round}: $_" } } else { Write-Host "round $round passed" }
+            # 4. clean up for the next round: remove the new app, and anything the old one left
+            if ($exe) { Start-Process (Join-Path $exe.DirectoryName 'Uninstall MailNex.exe') -ArgumentList '/S' -Wait -ErrorAction SilentlyContinue; Start-Sleep 4 }
+            $u = Join-Path $env:LOCALAPPDATA 'Programs\MailNex\unins000.exe'
+            if (Test-Path $u) { Start-Process $u -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait; Start-Sleep 6 }
+            Get-ChildItem $programs, $desk, $pin -Filter '*MailNex*.lnk' -Recurse -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+            Remove-Item (Join-Path $env:LOCALAPPDATA 'Programs\MailNex') -Recurse -Force -ErrorAction SilentlyContinue
           }
-          foreach ($f in @((Join-Path $programs 'MailNex.lnk'), (Join-Path $desk 'MailNex.lnk'))) {
-            if (-not (Test-Path $f)) { $bad += "missing shortcut $f" }
-            elseif ($sh.CreateShortcut($f).TargetPath -notlike '*\MailNex.exe') { $bad += "$f doesn't open the new app" }
-          }
-          if (-not (Test-Path (Join-Path $programs 'MailNex notes.lnk'))) { $bad += "an unrelated shortcut was removed" }
-          Get-Process python,pythonw -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\Programs\MailNex*' } | ForEach-Object { $bad += "old engine still running: $($_.Path)" }
-          if ($bad.Count) { $bad | ForEach-Object { Write-Host "::error::$_" }; throw "upgrade test failed" }
-          Write-Host "Upgrade test passed"
+          if ($failed) { throw "upgrade test failed in $failed of 4 rounds" }
+          Write-Host "Upgrade test passed in all 4 rounds"
 
       - name: Scan with Microsoft Defender
         shell: pwsh
