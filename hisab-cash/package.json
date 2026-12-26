@@ -1,7 +1,7 @@
 {
   "name": "hisab-cash",
   "productName": "Hisab Cash",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Hisab Cash - your money book. Offline, your data stays on your computer. Made in UR Frequency.",
   "main": "main.js",
   "author": {

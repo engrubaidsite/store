@@ -1,1 +1,1 @@
-window.CFG={drive:false,version:"1.2",name:"Hisab Cash"};
+window.CFG={drive:false,version:"1.3",name:"Hisab Cash"};

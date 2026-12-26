@@ -66,8 +66,8 @@ let win = null;
 
 function create() {
   win = new BrowserWindow({
-    width: 480,
-    height: 860,
+    width: 1280,
+    height: 820,
     minWidth: 360,
     minHeight: 560,
     title: "Hisab Cash",

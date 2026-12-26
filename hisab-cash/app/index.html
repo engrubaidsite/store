@@ -61,6 +61,27 @@ input:focus,select:focus{border-color:var(--neon);outline:0}
 .yr{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.yr button{min-height:48px;text-align:center;border-radius:11px;background:var(--bg);border:1px solid var(--line);color:var(--mut)}.yr .has{color:var(--ink);font-weight:700;background:var(--card2)}.yr .on{background:var(--neon);color:#032008}
 .about{text-align:center}.about img{width:190px;border-radius:34px;margin:8px 0 14px}.about dl{margin:0;text-align:left}.about dt{color:var(--mut);font-size:13px}.about dd{margin:0 0 14px;font-size:18px;font-weight:700}
 .empty{text-align:center;padding:22px 10px;color:var(--mut)}
+.brand{display:none}
+@media(min-width:900px){
+nav{top:0;right:auto;width:232px;border-top:0;border-right:1px solid var(--line);padding:0;overflow-y:auto}
+nav div{flex-direction:column;max-width:none;margin:0;padding:22px 14px;gap:4px}
+nav button{flex:none;height:48px;flex-direction:row;justify-content:flex-start;gap:13px;padding:0 14px;font-size:15px;border-radius:12px}
+nav button:hover{background:var(--card)}nav button.on{background:var(--card2)}
+.brand{display:flex;align-items:center;gap:11px;padding:0 6px 24px}.brand img{width:46px;height:46px;border-radius:12px}.brand b{font-size:18px;font-weight:800;line-height:1.15}
+main{max-width:none;margin:0 0 0 232px;padding:30px 40px 70px}main>*{max-width:1180px;margin-left:auto;margin-right:auto}
+.p-db>*,.p-me>*,.p-about>*{max-width:680px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:18px}.top .head{margin:0}.top .seg{flex:0 1 500px;margin:0}
+.hero .v{font-size:44px}
+.tiles{grid-template-columns:repeat(4,1fr);gap:12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-bottom:12px}.cards>.card{margin:0}.cards>.full{grid-column:1/-1}
+.dn svg{width:150px;height:150px}
+.split{display:grid;grid-template-columns:minmax(340px,420px) 1fr;gap:20px;align-items:start}.split>*{margin:0}.lc{position:sticky;top:24px}
+.cards>.full #bars{height:260px}
+.fab{right:40px;bottom:36px}
+.ov{align-items:center}.sheet{border-radius:20px;max-width:540px;max-height:88%}
+.toast{left:232px}
+.row:hover{background:#0d2016}.btn:hover,.cal button:hover,.chips button:hover,.seg button:not(.on):hover{filter:brightness(1.25)}
+}
 @media(max-width:350px){.dn{flex-direction:column;align-items:stretch}.dn svg{margin:auto}nav button{font-size:10.5px}}
 </style></head><body>
 <main id="m"></main><button class="fab" id="fab" aria-label="Add new entry">+</button>
