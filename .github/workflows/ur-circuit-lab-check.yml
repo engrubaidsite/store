@@ -5,6 +5,41 @@ on:
 permissions:
   contents: read
 jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: UR-Circuit-Lab-Setup.exe, sparse-checkout-cone-mode: false }
+      - shell: pwsh
+        run: |
+          Start-Process -Wait .\UR-Circuit-Lab-Setup.exe -ArgumentList '/S'
+          $d = "$env:LOCALAPPDATA\Programs\UR Circuit Lab"
+          Get-ChildItem $d | Select-Object -First 30 Name, Length
+          (Get-Item "$d\UR Circuit Lab.exe").VersionInfo | Format-List ProductName, FileVersion, CompanyName
+          Test-Path "$([Environment]::GetFolderPath('Desktop'))\UR Circuit Lab.lnk"
+          npm i playwright-core
+          Set-Content p.urlab '{"parts":[{"id":"uno1","type":"uno","x":0,"y":0,"attrs":{}}],"wires":[],"name":"From file","code":{"uno1":[{"name":"sketch.ino","text":"void setup(){Serial.begin(9600);Serial.println(6*7);}void loop(){}"}]}}'
+          $env:UR_TEST = '1'
+          $p = Start-Process "$d\UR Circuit Lab.exe" -ArgumentList '--remote-debugging-port=9333', "`"$PWD\p.urlab`"" -PassThru
+          Set-Content t.mjs @'
+          import { chromium } from 'playwright-core';
+          let b; for (let i = 0; i < 60 && !b; i++) { await new Promise(r => setTimeout(r, 1000)); b = await chromium.connectOverCDP('http://127.0.0.1:9333').catch(() => null); }
+          const g = b.contexts()[0].pages()[0]; const E = []; g.on('pageerror', e => E.push(e.message)); await g.waitForSelector('body[data-ready]'); await g.waitForTimeout(1500);
+          console.log('project', await g.inputValue('#pname'), await g.innerText('[data-a=save]'), await g.innerText('[data-a=new]'), await g.isVisible('[data-tool=wire]')); await g.click('[data-a=run]'); await g.waitForTimeout(1500); const s = await g.innerText('#ser pre'); console.log('serial', JSON.stringify(s)); await g.screenshot({ path: 'w1.png' });
+          await g.evaluate(() => { document.querySelector('[data-a=open]').click(); [...document.querySelectorAll('[data-e]')].find(x => x.textContent.includes('Robotic arm')).click(); }); await g.click('[data-a=run]'); await g.waitForTimeout(2500); await g.screenshot({ path: 'w2.png' }); const r = await g.innerText('#ser pre'); await g.evaluate(() => { document.querySelector('[data-a=open]').click(); [...document.querySelectorAll('[data-e]')].find(x => x.textContent.includes('Raspberry Pi desktop')).click(); }); await g.click('[data-a=run]'); await g.click('#pibtn'); await g.waitForTimeout(3000); await g.screenshot({ path: 'w3.png' }); const wide = await g.evaluate(() => innerWidth); console.log('width', wide); if (!await g.$('.tm')) await g.click('.dk-ic [data-app=term]'); const pi = await g.innerText('.tm'); console.log(pi); if (!pi.includes('Hello from')) E.push('no pi desktop'); console.log(r, await g.innerText('#stat'), 'serial port API', await g.evaluate(() => 'serial' in navigator), E);
+          process.exit(s.startsWith('42') && r.includes('192.168.4.1') && !E.length ? 0 : 1);
+          '@
+          node t.mjs
+          if ($LASTEXITCODE) { exit 1 }
+          Stop-Process -Name 'UR Circuit Lab' -Force -ErrorAction SilentlyContinue
+          Start-Sleep 2
+          Start-Process -Wait "$d\Uninstall.exe" -ArgumentList '/S'
+          Start-Sleep 6
+          "left after uninstall: $(Test-Path "$d\UR Circuit Lab.exe")"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: windows, path: "*.png" }
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -34,11 +69,11 @@ jobs:
           def red():
               open('d.png','wb').write(subprocess.check_output(['adb','exec-out','screencap','-p'])); a=np.asarray(Image.open('d.png').convert('RGB')).astype(int); h=a.shape[0]; m=(a[...,0]>150)&(a[...,1]<90)&(a[...,2]<90); m[:h//5]=0; ys,xs=np.nonzero(m); return np.median(xs),np.median(ys),ys.max(),len(xs)
           import time
-          for dx in (-170,150,-300,280,-160,170,-250,240,-300,290,-200,190):
+          for dx in (-170,150,-300,280):
               b=red(); x,y=int(b[0])+6,int(b[1])+58
               subprocess.run(['adb','shell','input','swipe',str(x),str(y),str(x+dx),str(y+10),'700']); time.sleep(2); n=red(); print('led after',dx,n[0]-b[0],x)
           P
-          python3 d.py; adb logcat -d | grep -o 'DBG [^"]*'; cp d.png a3.png
+          python3 d.py; cp d.png a3.png
           python3 - <<'P'
           import re, subprocess
           s = open('u1.xml').read()
