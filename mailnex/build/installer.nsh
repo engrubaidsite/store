@@ -4,8 +4,10 @@
 ; The first MailNex for Windows was a Python + Inno Setup program in the same folder.
 ; Stop it and uninstall it so only the new app runs. Accounts in %APPDATA%\MailNex stay.
 !macro mailnexRemoveOldVersion
-  nsExec::Exec `powershell -NoProfile -NonInteractive -Command "Get-Process python,pythonw -ErrorAction SilentlyContinue | Where-Object { $$_.Path -like '*\Programs\MailNex\runtime\*' } | Stop-Process -Force"`
+  ; Stop the old app (Python engine, or the first MailNex.exe) if it is running from the old install folder
+  nsExec::Exec `powershell -NoProfile -NonInteractive -Command "$$o=Join-Path $$env:LOCALAPPDATA 'Programs\MailNex'; $$old=Test-Path (Join-Path $$o 'unins000.exe'); Get-Process MailNex,python,pythonw -ErrorAction SilentlyContinue | Where-Object { $$_.Path -and ($$_.Path -like '*\Programs\MailNex\runtime\*' -or ($$old -and $$_.Path.StartsWith($$o + '\', [StringComparison]::OrdinalIgnoreCase))) } | Stop-Process -Force -ErrorAction SilentlyContinue"`
   Pop $0
+  Sleep 800
   IfFileExists "$LOCALAPPDATA\Programs\MailNex\unins000.exe" 0 mailnex_old_done
     ExecWait '"$LOCALAPPDATA\Programs\MailNex\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
     ; the uninstaller finishes in the background: wait for it (up to 20 s)
@@ -21,6 +23,10 @@
   mailnex_old_done:
   Delete "$SMSTARTUP\MailNex.lnk"
   RMDir /r "$LOCALAPPDATA\Programs\MailNex\runtime"
+  ; Old shortcuts that open MailNex in Edge (or another browser, or the old Python engine):
+  ; Start menu, desktop, startup, taskbar pins and Edge "app" shortcuts. The new app's own shortcuts are made afterwards.
+  nsExec::Exec `powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$s=New-Object -ComObject WScript.Shell; $$dirs=@([Environment]::GetFolderPath('Programs'),[Environment]::GetFolderPath('Desktop'),[Environment]::GetFolderPath('Startup'),(Join-Path $$env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar'),(Join-Path $$env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\StartMenu'),(Join-Path $$env:APPDATA 'Microsoft\Internet Explorer\Quick Launch')); foreach($$d in $$dirs){ if($$d -and (Test-Path -LiteralPath $$d)){ Get-ChildItem -LiteralPath $$d -Filter '*MailNex*.lnk' -Recurse -ErrorAction SilentlyContinue | ForEach-Object { $$t=''; try { $$l=$$s.CreateShortcut($$_.FullName); $$t=$$l.TargetPath + ' ' + $$l.Arguments } catch {}; if($$t -match '(?i)msedge|chrome|brave|firefox|python|127\.0\.0\.1'){ Remove-Item -LiteralPath $$_.FullName -Force -ErrorAction SilentlyContinue } } } }"`
+  Pop $0
 !macroend
 
 

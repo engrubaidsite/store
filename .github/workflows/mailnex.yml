@@ -102,6 +102,47 @@ jobs:
           Get-Content "$env:APPDATA\MailNex\app\engine.log" -ErrorAction SilentlyContinue | Select-Object -Last 10
           if (-not $r.ok) { throw "self-test failed" }
 
+      - name: Upgrade test - old MailNex and Edge shortcuts are replaced by the app
+        shell: pwsh
+        run: |
+          $sh = New-Object -ComObject WScript.Shell
+          function MakeLnk($path, $target, $arguments) { $l = $sh.CreateShortcut($path); $l.TargetPath = $target; $l.Arguments = $arguments; $l.Save() }
+          # 1. the old MailNex (the November setup), installed the way a person did
+          $old = "mailnex\tests\old-MailNex-Setup-Nov2026.exe"
+          Start-Process $old -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -Wait
+          Start-Sleep 3
+          Write-Host "Old install:"; Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter unins000.exe -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
+          Get-Process MailNex,python,pythonw,msedge -ErrorAction SilentlyContinue | Select-Object Name,Path | Format-Table -AutoSize | Out-String | Write-Host
+          # 2. shortcuts that open MailNex in Edge: Start menu, desktop, taskbar pin; plus one unrelated shortcut that must stay
+          $programs = [Environment]::GetFolderPath('Programs'); $desk = [Environment]::GetFolderPath('Desktop')
+          $pin = Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar'
+          New-Item -ItemType Directory -Force $pin | Out-Null
+          $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+          MakeLnk (Join-Path $programs 'MailNex (Edge).lnk') $edge '--app=http://127.0.0.1:8125/'
+          MakeLnk (Join-Path $desk 'MailNex.lnk') $edge '--app=http://127.0.0.1:8125/'
+          MakeLnk (Join-Path $pin 'MailNex.lnk') $edge '--app=http://127.0.0.1:8125/'
+          MakeLnk (Join-Path $programs 'MailNex notes.lnk') "$env:WINDIR\notepad.exe" ''
+          # 3. the new setup, silently
+          $p = Start-Process "mailnex\out\${{ matrix.artifact }}.exe" -ArgumentList '/S' -PassThru -Wait
+          Write-Host "setup exit code $($p.ExitCode)"
+          Start-Sleep 3
+          $bad = @()
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter MailNex.exe -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_.DirectoryName 'resources\backend\mailnex.py') } | Select-Object -First 1
+          if (-not $exe) { $bad += "the new MailNex.exe wasn't installed" } else { Write-Host "Installed: $($exe.FullName)" }
+          Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter unins000.exe -ErrorAction SilentlyContinue | ForEach-Object { $bad += "old version still installed: $($_.FullName)" }
+          Get-ChildItem $programs, $desk, $pin -Filter '*MailNex*.lnk' -Recurse -ErrorAction SilentlyContinue | ForEach-Object {
+            $l = $sh.CreateShortcut($_.FullName); Write-Host "$($_.FullName) -> $($l.TargetPath) $($l.Arguments)"
+            if ($l.TargetPath -match '(?i)msedge|python') { $bad += "shortcut still opens the old way: $($_.FullName)" }
+          }
+          foreach ($f in @((Join-Path $programs 'MailNex.lnk'), (Join-Path $desk 'MailNex.lnk'))) {
+            if (-not (Test-Path $f)) { $bad += "missing shortcut $f" }
+            elseif ($sh.CreateShortcut($f).TargetPath -notlike '*\MailNex.exe') { $bad += "$f doesn't open the new app" }
+          }
+          if (-not (Test-Path (Join-Path $programs 'MailNex notes.lnk'))) { $bad += "an unrelated shortcut was removed" }
+          Get-Process python,pythonw -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\Programs\MailNex*' } | ForEach-Object { $bad += "old engine still running: $($_.Path)" }
+          if ($bad.Count) { $bad | ForEach-Object { Write-Host "::error::$_" }; throw "upgrade test failed" }
+          Write-Host "Upgrade test passed"
+
       - name: Scan with Microsoft Defender
         shell: pwsh
         continue-on-error: true
