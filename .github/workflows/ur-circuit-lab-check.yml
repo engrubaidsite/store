@@ -34,11 +34,11 @@ jobs:
           def red():
               open('d.png','wb').write(subprocess.check_output(['adb','exec-out','screencap','-p'])); a=np.asarray(Image.open('d.png').convert('RGB')).astype(int); h=a.shape[0]; m=(a[...,0]>150)&(a[...,1]<90)&(a[...,2]<90); m[:h//5]=0; ys,xs=np.nonzero(m); return np.median(xs),np.median(ys),ys.max(),len(xs)
           import time
-          for dx in (-170,150,-300,280):
+          for dx in (-170,150,-300,280,-160,170,-250,240,-300,290,-200,190):
               b=red(); x,y=int(b[0])+6,int(b[1])+58
-              subprocess.run(['adb','shell','input','swipe',str(x),str(y),str(x+dx),str(y+10),'700']); time.sleep(2); n=red(); print('led after',dx,n[0]-b[0])
+              subprocess.run(['adb','shell','input','swipe',str(x),str(y),str(x+dx),str(y+10),'700']); time.sleep(2); n=red(); print('led after',dx,n[0]-b[0],x)
           P
-          python3 d.py; cp d.png a3.png
+          python3 d.py; adb logcat -d | grep -o 'DBG [^"]*'; cp d.png a3.png
           python3 - <<'P'
           import re, subprocess
           s = open('u1.xml').read()
