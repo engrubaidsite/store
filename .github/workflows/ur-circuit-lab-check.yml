@@ -27,7 +27,7 @@ jobs:
           let b; for (let i = 0; i < 60 && !b; i++) { await new Promise(r => setTimeout(r, 1000)); b = await chromium.connectOverCDP('http://127.0.0.1:9333').catch(() => null); }
           const g = b.contexts()[0].pages()[0]; const E = []; g.on('pageerror', e => E.push(e.message)); await g.waitForSelector('body[data-ready]'); await g.waitForTimeout(1500);
           console.log('project', await g.inputValue('#pname'), await g.innerText('[data-a=save]'), await g.innerText('[data-a=new]'), await g.isVisible('[data-tool=wire]')); await g.click('[data-a=run]'); await g.waitForTimeout(1500); const s = await g.innerText('#ser pre'); console.log('serial', JSON.stringify(s)); await g.screenshot({ path: 'w1.png' });
-          await g.evaluate(() => { document.querySelector('[data-a=open]').click(); [...document.querySelectorAll('[data-e]')].find(x => x.textContent.includes('Robotic arm')).click(); }); await g.click('[data-a=run]'); await g.waitForTimeout(2500); await g.screenshot({ path: 'w2.png' }); const r = await g.innerText('#ser pre'); await g.evaluate(() => { document.querySelector('[data-a=open]').click(); [...document.querySelectorAll('[data-e]')].find(x => x.textContent.includes('Raspberry Pi desktop')).click(); }); await g.click('[data-a=run]'); await g.click('#pibtn'); await g.waitForTimeout(3000); const pi = await g.innerText('.tm'); console.log(pi); if (!pi.includes('Hello from')) E.push('no pi desktop'); console.log(r, await g.innerText('#stat'), 'serial port API', await g.evaluate(() => 'serial' in navigator), E);
+          await g.evaluate(() => { document.querySelector('[data-a=open]').click(); [...document.querySelectorAll('[data-e]')].find(x => x.textContent.includes('Robotic arm')).click(); }); await g.click('[data-a=run]'); await g.waitForTimeout(2500); await g.screenshot({ path: 'w2.png' }); const r = await g.innerText('#ser pre'); await g.evaluate(() => { document.querySelector('[data-a=open]').click(); [...document.querySelectorAll('[data-e]')].find(x => x.textContent.includes('Raspberry Pi desktop')).click(); }); await g.click('[data-a=run]'); await g.click('#pibtn'); await g.waitForTimeout(3000); await g.screenshot({ path: 'w3.png' }); const wide = await g.evaluate(() => innerWidth); console.log('width', wide); if (!await g.$('.tm')) await g.click('.dk-ic [data-app=term]'); const pi = await g.innerText('.tm'); console.log(pi); if (!pi.includes('Hello from')) E.push('no pi desktop'); console.log(r, await g.innerText('#stat'), 'serial port API', await g.evaluate(() => 'serial' in navigator), E);
           process.exit(s.startsWith('42') && r.includes('192.168.4.1') && !E.length ? 0 : 1);
           '@
           node t.mjs
@@ -56,6 +56,7 @@ jobs:
           adb install -r UR-Circuit-Lab.apk
           adb shell dumpsys package com.urfrequency.circuitlab | grep versionName
           adb logcat -c
+          adb shell settings put global hide_error_dialogs 1
           adb shell am start -W -n com.urfrequency.circuitlab/.MainActivity
           sleep 25
           adb exec-out screencap -p > a1.png
