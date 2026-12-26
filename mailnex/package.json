@@ -11,6 +11,7 @@
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
+    "postinstall": "node build/fix-nsis.js",
     "dist": "electron-builder --win --linux"
   },
   "build": {

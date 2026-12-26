@@ -102,7 +102,7 @@ jobs:
           Get-Content "$env:APPDATA\MailNex\app\engine.log" -ErrorAction SilentlyContinue | Select-Object -Last 10
           if (-not $r.ok) { throw "self-test failed" }
 
-      - name: Upgrade test - old MailNex and Edge shortcuts are replaced by the app (4 rounds)
+      - name: Upgrade test - old MailNex and Edge shortcuts are replaced by the app (8 rounds)
         shell: pwsh
         run: |
           $sh = New-Object -ComObject WScript.Shell
@@ -113,7 +113,7 @@ jobs:
           $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
           $setupLog = Join-Path $env:TEMP 'MailNex-setup.log'
           $failed = 0
-          for ($round = 1; $round -le 4; $round++) {
+          for ($round = 1; $round -le 8; $round++) {
             Write-Host "===== round $round"
             Remove-Item $setupLog -ErrorAction SilentlyContinue
             # 1. the old MailNex (the November setup), installed the way a person did
@@ -157,8 +157,8 @@ jobs:
             Get-ChildItem $programs, $desk, $pin -Filter '*MailNex*.lnk' -Recurse -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
             Remove-Item (Join-Path $env:LOCALAPPDATA 'Programs\MailNex') -Recurse -Force -ErrorAction SilentlyContinue
           }
-          if ($failed) { throw "upgrade test failed in $failed of 4 rounds" }
-          Write-Host "Upgrade test passed in all 4 rounds"
+          if ($failed) { throw "upgrade test failed in $failed of 8 rounds" }
+          Write-Host "Upgrade test passed in all 8 rounds"
 
       - name: Scan with Microsoft Defender
         shell: pwsh
