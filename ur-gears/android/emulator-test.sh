@@ -6,7 +6,7 @@ adb shell settings put global hide_error_dialogs 1
 adb shell pm grant com.urfrequency.urgears android.permission.WRITE_EXTERNAL_STORAGE || true
 adb logcat -c; adb shell am start -W -n com.urfrequency.urgears/.MainActivity; sleep 20
 adb exec-out screencap -p > a1.png
-tap() { for k in 1 2 3 4 5 6; do adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb pull /sdcard/u.xml u.xml >/dev/null; P=$(python3 - "$1" <<'P'
+tap() { for k in $(seq 1 14); do adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb pull /sdcard/u.xml u.xml >/dev/null; P=$(python3 - "$1" <<'P'
 import re,sys
 s=open('u.xml').read()
 for m in re.finditer(r'<node[^>]*>',s):
