@@ -3,7 +3,7 @@
 set -x
 adb install -r ur-gears/android/UR-Gears.apk || exit 1
 adb shell settings put global hide_error_dialogs 1
-adb shell pm grant com.urfrequency.urgears android.permission.WRITE_EXTERNAL_STORAGE || true
+adb shell pm grant com.urfrequency.urgears android.permission.WRITE_EXTERNAL_STORAGE; adb shell dumpsys package com.urfrequency.urgears | grep -i STORAGE; adb shell getprop ro.build.version.sdk
 adb logcat -c; adb shell am start -W -n com.urfrequency.urgears/.MainActivity; sleep 20
 adb exec-out screencap -p > a1.png
 tap() { for k in $(seq 1 14); do adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb pull /sdcard/u.xml u.xml >/dev/null; P=$(python3 - "$1" <<'P'
@@ -18,9 +18,9 @@ for m in re.finditer(r'<node[^>]*>',s):
 P
 ); [ -n "$P" ] && { echo "TAP $1 $P"; adb shell input tap $P; sleep 3; return 0; }; adb shell input swipe 500 1500 500 1000 600; sleep 3; done; grep -o 'text="[^"]\+"' u.xml | head -60; echo "NOT FOUND $1"; return 1; }
 tap Helical && tap "Gear Drawing" && tap CAD && tap "Gear box" && tap "Load example"; sleep 3; adb exec-out screencap -p > a2.png
-tap "Download PDF"; sleep 12; adb exec-out screencap -p > a3.png
+tap "Download PDF"; adb exec-out screencap -p > a2.png; sleep 9; adb exec-out screencap -p > a3.png; sleep 12
 adb shell ls -la "/sdcard/Download/UR\ Gears/" | tee ls.txt
-adb logcat -d | grep -iE "chromium.*(error|uncaught)|FATAL|AndroidRuntime" | tail -20
+adb logcat -d | grep -iE "CONSOLE|FATAL|AndroidRuntime" | tail -20
 adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 2; adb shell pidof com.urfrequency.urgears || echo "closed"
 sudo apt-get install -y -q webp >/dev/null 2>&1; for i in a1 a2 a3; do cwebp -quiet -resize 360 0 -q 40 $i.png -o $i.webp; echo "IMG $i $(base64 -w0 $i.webp)"; done
 grep -q "\.pdf" ls.txt && echo "ANDROID TEST OK" || exit 1
