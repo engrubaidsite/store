@@ -93,7 +93,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-14, arch: arm64, dir: mac-arm64, name: Apple-Chip, electron: 33.4.11 }
+          - { os: macos-15, arch: arm64, dir: mac-arm64, name: Apple-Chip, electron: 33.4.11 }
           - { os: macos-15-intel, arch: x64, dir: mac, name: Intel, electron: 33.4.11 }
           - { os: macos-15-intel, arch: x64, dir: mac, name: Intel-Old, electron: 19.1.9 }
     steps:

@@ -12,7 +12,7 @@ function open() {
   win.webContents.setWindowOpenHandler(({ url }) => { web(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file:')) { e.preventDefault(); web(url); } });
   // The self test saves its files here without asking. Normal use shows the save window.
-  if (process.env.MECH_TEST_DIR) win.webContents.session.on('will-download', (e, item) => item.setSavePath(path.join(process.env.URGEARS_TEST_DIR, item.getFilename())));
+  if (process.env.MECH_TEST_DIR) win.webContents.session.on('will-download', (e, item) => item.setSavePath(path.join(process.env.MECH_TEST_DIR, item.getFilename())));
   win.loadFile(path.join('app', 'index.html'));
 }
 const zoom = d => () => { if (win) win.webContents.setZoomLevel(d ? win.webContents.getZoomLevel() + d : 0); };
@@ -22,7 +22,7 @@ app.whenReady().then(() => {
     ...(mac ? [{ role: 'appMenu' }] : [{ label: 'File', submenu: [{ role: 'quit', label: 'Exit' }] }]),
     { role: 'editMenu' },
     { label: 'View', submenu: [{ label: 'Larger', accelerator: 'CmdOrCtrl+Plus', click: zoom(0.5) }, { label: 'Smaller', accelerator: 'CmdOrCtrl+-', click: zoom(-0.5) }, { label: 'Normal size', accelerator: 'CmdOrCtrl+0', click: zoom(0) }, { role: 'togglefullscreen' }] },
-    { label: 'Help', submenu: [{ label: 'Gear book', click: () => win && win.webContents.executeJavaScript("location.hash='#/book'") }, { label: 'urubaid.site', click: () => shell.openExternal('https://urubaid.site') }] }
+    { label: 'Help', submenu: [{ label: 'Books', click: () => win && win.webContents.executeJavaScript("location.hash='#/books'") }, { label: 'About', click: () => win && win.webContents.executeJavaScript("location.hash='#/about'") }] }
   ]));
   open();
 });
