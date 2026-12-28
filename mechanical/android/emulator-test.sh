@@ -1,6 +1,7 @@
 #!/bin/bash
 # Installs the signed app in an emulator, designs a gearbox and checks that a PDF lands in Downloads.
 set -x
+adb() { timeout 60 adb "$@"; }   # a frozen emulator must not block the test
 adb install -r mechanical/android/Mechanical.apk || exit 1
 adb shell settings put global hide_error_dialogs 1
 adb shell pm grant com.urfrequency.mechanical android.permission.WRITE_EXTERNAL_STORAGE; adb shell pm grant com.urfrequency.mechanical android.permission.READ_EXTERNAL_STORAGE; adb shell dumpsys package com.urfrequency.mechanical | grep -i STORAGE; adb shell getprop ro.build.version.sdk
@@ -16,7 +17,7 @@ for m in re.finditer(r'<node[^>]*>',s):
         a=list(map(int,re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n).groups()))
         if a[3]-a[1]>20 and a[1]<2150: print((a[0]+a[2])//2,(a[1]+a[3])//2); break
 P
-); [ -n "$P" ] && { echo "TAP $1 $P"; adb shell input tap $P; sleep 3; return 0; }; adb shell input swipe 500 1500 500 1000 600; sleep 3; done; grep -o 'text="[^"]\+"' u.xml | head -60; echo "NOT FOUND $1"; return 1; }
+); [ -n "$P" ] && { echo "TAP $1 $P"; adb shell input tap $P; sleep 3; return 0; }; adb shell input swipe 500 1500 500 1000 600; sleep 3; adb get-state >/dev/null 2>&1 || { echo OFFLINE; exit 1; }; done; grep -o 'text="[^"]\+"' u.xml | head -60; echo "NOT FOUND $1"; return 1; }
 tap Gears && tap Helical && tap "Gear Drawing" && tap CAD && tap "Gear box" && tap "Load example"; sleep 3; adb exec-out screencap -p > a2.png
 tap "Download PDF"; adb exec-out screencap -p > a2.png; sleep 9; adb shell input keyevent 4; sleep 2; tap Hydraulics; sleep 3; adb exec-out screencap -p > a3.png; sleep 12
 adb shell ls -la "/sdcard/Download/Mechanical/" | tee ls.txt
