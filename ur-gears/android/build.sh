@@ -5,7 +5,7 @@ cd "$(dirname "$0")"; SDK="${ANDROID_HOME:?}"; BT="$SDK/build-tools/$(ls "$SDK/b
 rm -rf out; mkdir -p out/classes out/assets out/dex; cp ../app/index.html out/assets/
 "$BT/aapt2" compile --dir res -o out/res.zip
 "$BT/aapt2" link -o out/base.apk -I "$P" --manifest AndroidManifest.xml -A out/assets out/res.zip --auto-add-overlay
-javac -nowarn -source 8 -target 8 -bootclasspath "$P" -d out/classes $(find java -name '*.java')
+javac -nowarn -source 8 -target 8 -classpath "$P" -d out/classes $(find java -name '*.java')
 "$BT/d8" --release --min-api 24 --lib "$P" --output out/dex $(find out/classes -name '*.class')
 (cd out/dex && zip -q -X ../base.apk classes.dex)
 "$BT/zipalign" -f -p 4 out/base.apk out/UR-Gears-unsigned.apk
