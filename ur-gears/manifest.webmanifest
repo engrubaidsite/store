@@ -1,0 +1,1 @@
+{"name":"UR Gears","short_name":"UR Gears","start_url":"./index.html","scope":"./","display":"standalone","background_color":"#0e1511","theme_color":"#0e1511","description":"Gear drawing and gear design. Works without internet.","icons":[{"src":"build/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"build/icon.png","sizes":"512x512","type":"image/png"}]}

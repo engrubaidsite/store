@@ -1,0 +1,156 @@
+name: UR Gears apps
+
+# Builds UR Gears for Windows, Linux and Mac on their own kind of machine, opens every
+# app, designs a gearbox in it and saves a PDF. On main it then fills the "ur-gears" release.
+
+on:
+  push:
+    branches: [main, ur-gears-build]
+    paths:
+      - "ur-gears/**"
+      - ".github/workflows/ur-gears.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+    working-directory: ur-gears
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: npm install --no-audit --no-fund
+      - name: Build for Windows 10 and 11, and for Windows 7 and 8
+        run: |
+          npx electron-builder --win --x64 --publish never
+          npx electron-builder --win --ia32 --publish never -c.electronVersion=22.3.27
+          test -f '/c/Program Files (x86)/NSIS/makensis.exe' || choco install nsis -y
+          node installer/make-installer.js
+          APP_DIR=win-ia32-unpacked SETUP_NAME=UR-Gears-Setup-Windows7.exe node installer/make-installer.js
+          ls -la out
+      - name: Install, open, test and remove both
+        shell: pwsh
+        run: |
+          $exe = "$env:LOCALAPPDATA\Programs\UR Gears\UR Gears.exe"
+          foreach ($s in 'UR-Gears-Setup.exe','UR-Gears-Setup-Windows7.exe','UR-Gears-Setup.exe') {
+            Start-Process -Wait "out\$s" -ArgumentList '/S'
+            if (-not (Test-Path $exe)) { throw "$s did not install" }
+            node smoke-test.js $exe
+            if ($LASTEXITCODE) { exit 1 }
+            Start-Sleep 2
+            Get-Process 'UR Gears' -ErrorAction SilentlyContinue | Stop-Process -Force
+            Start-Process -Wait "$env:LOCALAPPDATA\Programs\UR Gears\Uninstall.exe" -ArgumentList '/S'
+            foreach ($t in 1..30) { if (-not (Test-Path $exe)) { break }; Start-Sleep 1 }
+            if (Test-Path $exe) { throw 'Not uninstalled' }
+            Write-Host "WINDOWS OK $s"
+          }
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: "ur-gears/out/UR-Gears-Setup*.exe", if-no-files-found: error }
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: npm install --no-audit --no-fund && npx electron-builder --linux --x64 --publish never && ls -la out
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: "ur-gears/out/UR-Gears-*.deb\nur-gears/out/UR-Gears-*.AppImage", if-no-files-found: error }
+
+  try-linux:
+    needs: linux
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-22.04, ubuntu-24.04, ubuntu-26.04] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - uses: actions/download-artifact@v4
+        with: { name: linux, path: ur-gears/built }
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb ./built/UR-Gears-amd64.deb
+          xvfb-run -a node smoke-test.js ur-gears
+          chmod +x built/*.AppImage
+          APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a node smoke-test.js built/UR-Gears-x86_64.AppImage --no-sandbox
+          sudo apt-get remove -y -q ur-gears
+          test ! -e /etc/apparmor.d/ur-gears && ! command -v ur-gears && echo "LINUX OK"
+
+  mac:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-15, arch: arm64, dir: mac-arm64, name: Apple-Chip, electron: 33.4.11 }
+          - { os: macos-15-intel, arch: x64, dir: mac, name: Intel, electron: 33.4.11 }
+          - { os: macos-15-intel, arch: x64, dir: mac, name: Intel-Old, electron: 19.1.9 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: |
+          npm install --no-audit --no-fund
+          npx electron-builder --mac --${{ matrix.arch }} --publish never -c.electronVersion=${{ matrix.electron }}
+          build/make-dmg.sh out/${{ matrix.dir }} out/UR-Gears-Mac-${{ matrix.name }}.dmg
+          hdiutil attach -nobrowse -mountpoint /tmp/v out/UR-Gears-Mac-${{ matrix.name }}.dmg
+          cp -R "/tmp/v/UR Gears.app" /Applications/ && ls /tmp/v && hdiutil detach /tmp/v
+          codesign --verify --deep --strict "/Applications/UR Gears.app"
+          /usr/libexec/PlistBuddy -c "Print LSMinimumSystemVersion" "/Applications/UR Gears.app/Contents/Info.plist"
+          node smoke-test.js "/Applications/UR Gears.app/Contents/MacOS/UR Gears" && echo "MAC OK ${{ matrix.name }}"
+      - uses: actions/upload-artifact@v4
+        with: { name: "mac-${{ matrix.name }}", path: "ur-gears/out/*.dmg", if-no-files-found: error }
+
+  android-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: android/build.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: android-unsigned, path: "ur-gears/android/out/UR-Gears-unsigned.apk\nur-gears/android/out/apksigner.jar" }
+
+  android-try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { api: [28, 34] } }
+    steps:
+      - uses: actions/checkout@v4
+      - id: has
+        run: test -f android/UR-Gears.apk && echo "yes=1" >> "$GITHUB_OUTPUT" || echo "No signed app yet"
+      - if: steps.has.outputs.yes
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - if: steps.has.outputs.yes
+        uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: "${{ matrix.api }}", target: google_apis, arch: x86_64, profile: pixel_5, disable-animations: true, script: bash ur-gears/android/emulator-test.sh }
+      - if: always() && steps.has.outputs.yes
+        uses: actions/upload-artifact@v4
+        with: { name: "android-${{ matrix.api }}", path: "*.png\n*.xml" }
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: [windows, try-linux, mac, android-try]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: ur-gears/built }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir assets; find built -type f \( -name 'UR-Gears-Setup*.exe' -o -name '*.deb' -o -name '*.AppImage' -o -name '*.dmg' \) -exec cp {} assets/ \;
+          cp android/UR-Gears.apk assets/; ls -la assets; test $(ls assets | wc -l) = 8
+          N="UR Gears 3.0: gear drawing and gear design with steps for SolidWorks, NX and hand drawing, all values, calculations, PDF and a gear book. Works without internet. This release always holds the newest build, so the download links stay the same."
+          gh release view ur-gears >/dev/null 2>&1 && gh release upload ur-gears assets/* --clobber || gh release create ur-gears assets/* --title "UR Gears" --notes "$N"

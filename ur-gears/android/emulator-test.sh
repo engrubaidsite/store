@@ -1,0 +1,25 @@
+#!/bin/bash
+# Installs the signed app in an emulator, designs a gearbox and checks that a PDF lands in Downloads.
+set -x
+adb install -r ur-gears/android/UR-Gears.apk || exit 1
+adb shell settings put global hide_error_dialogs 1
+adb shell pm grant com.urfrequency.urgears android.permission.WRITE_EXTERNAL_STORAGE || true
+adb logcat -c; adb shell am start -W -n com.urfrequency.urgears/.MainActivity; sleep 20
+adb exec-out screencap -p > a1.png
+tap() { for k in 1 2 3 4 5 6; do adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb pull /sdcard/u.xml u.xml >/dev/null; P=$(python3 - "$1" <<'P'
+import re,sys
+s=open('u.xml').read()
+for m in re.finditer(r'<node[^>]*>',s):
+    n=m.group(0)
+    t=re.search(r' text="([^"]*)"',n).group(1); d=re.search(r'content-desc="([^"]*)"',n).group(1)
+    if sys.argv[1] in (t.strip(),d.strip()) or t.startswith(sys.argv[1]+' ') or d.startswith(sys.argv[1]+' '):
+        a=list(map(int,re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n).groups()))
+        if a[3]-a[1]>20 and a[1]<2150: print((a[0]+a[2])//2,(a[1]+a[3])//2); break
+P
+); [ -n "$P" ] && { echo "TAP $1 $P"; adb shell input tap $P; sleep 3; return 0; }; adb shell input swipe 500 1700 500 900 300; sleep 2; done; echo "NOT FOUND $1"; return 1; }
+tap Helical && tap "Gear Drawing" && tap CAD && tap "Gear box" && tap "Load example"; sleep 3; adb exec-out screencap -p > a2.png
+tap "Download PDF"; sleep 12; adb exec-out screencap -p > a3.png
+adb shell ls -la "/sdcard/Download/UR\ Gears/" | tee ls.txt
+adb logcat -d | grep -iE "chromium.*(error|uncaught)|FATAL|AndroidRuntime" | tail -20
+adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 2; adb shell pidof com.urfrequency.urgears || echo "closed"
+grep -q "\.pdf" ls.txt && echo "ANDROID TEST OK" || exit 1
