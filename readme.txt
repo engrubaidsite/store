@@ -6,7 +6,7 @@ Xen Remote Desktop (by UR Frequency, developer Claude AI)
 - Linux:   xenremote_amd64.deb
 Source: https://github.com/engrubaidsite/xen-remote-desktop
 
-UR Circuit Lab 1.2 (made by Ubaid UR Rehman using Claude, UR Frequency)
+UR Circuit Lab 1.3 (made by Ubaid UR Rehman using Claude, UR Frequency)
 Arduino, NodeMCU, ESP32 and Raspberry Pi simulator. Works without internet.
 Arduino Uno and Nano are free. Other boards need a license: students 1 year free, Pro from $1.
 Register in the app or here: https://engrubaidsite.github.io/store/circuit-lab/
