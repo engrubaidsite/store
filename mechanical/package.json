@@ -1,0 +1,37 @@
+{
+  "name": "mechanical",
+  "productName": "Mechanical",
+  "version": "1.0.0",
+  "description": "Gears, engines, hydraulics and workshop tools. Works without internet.",
+  "main": "main.js",
+  "author": { "name": "Ubaid UR Rehman", "email": "ubaidurrehman@urubaid.site" },
+  "license": "UNLICENSED",
+  "scripts": { "start": "electron ." },
+  "build": {
+    "appId": "com.urfrequency.mechanical",
+    "productName": "Mechanical",
+    "copyright": "Ubaid UR Rehman, UR Frequency",
+    "directories": { "output": "out", "buildResources": "build" },
+    "files": ["main.js", "app/index.html", "build/icon.png"],
+    "win": { "target": ["dir"], "icon": "build/icon.ico" },
+    "mac": { "target": ["dir"], "icon": "build/icon.png", "category": "public.app-category.education", "identity": null },
+    "linux": {
+      "target": ["deb", "AppImage"],
+      "icon": "build/icon.png",
+      "category": "Engineering",
+      "synopsis": "Gears, engines, hydraulics and tools",
+      "description": "Gears, engines, hydraulics and workshop tools. Works without internet.",
+      "maintainer": "Ubaid UR Rehman <ubaidurrehman@urubaid.site>",
+      "artifactName": "Mechanical-${arch}.${ext}",
+      "executableName": "mechanical-app"
+    },
+    "deb": {
+      "depends": ["libgtk-3-0", "libnotify4", "libnss3", "libxss1", "libxtst6", "xdg-utils", "libatspi2.0-0", "libsecret-1-0"],
+      "afterInstall": "build/after-install.sh",
+      "afterRemove": "build/after-remove.sh"
+    },
+    "electronLanguages": ["en-US", "en"]
+  },
+  "repository": { "type": "git", "url": "https://github.com/engrubaidsite/store.git" },
+  "devDependencies": { "electron": "33.4.11", "electron-builder": "25.1.8" }
+}
