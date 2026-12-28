@@ -16,7 +16,13 @@ def ttf(f):
 icon='data:image/png;base64,'+b64(open(H+'/build/icon-192.png','rb').read())
 wf=b64(open(N+'/@fontsource/barlow-semi-condensed/files/barlow-semi-condensed-latin-600-normal.woff2','rb').read())
 libs=rd(N+'/jspdf/dist/jspdf.umd.min.js')+'\n;'+rd(N+'/svg2pdf.js/dist/svg2pdf.umd.min.js')
+import subprocess
+def old(js): # older browsers (Android 7 to 9, old Macs) need older JavaScript
+    return subprocess.run([N+'/.bin/esbuild','--target=chrome61,safari12','--charset=utf8','--legal-comments=none']+MIN,input=js,capture_output=True,text=True,check=True).stdout
+MIN=['--minify-whitespace','--minify-syntax']
+shim="window.globalThis=window.globalThis||window;if(!Object.fromEntries)Object.fromEntries=function(e){var o={};Array.from(e).forEach(function(p){o[p[0]]=p[1]});return o};if(!Array.prototype.flat)Array.prototype.flat=function(d){d=d===undefined?1:d;return this.reduce(function(a,b){return a.concat(Array.isArray(b)&&d>1?b.flat(d-1):b)},[])};if(!Array.prototype.flatMap)Array.prototype.flatMap=function(f){return this.map(f).flat()};if(!String.prototype.trimEnd)String.prototype.trimEnd=String.prototype.trimRight;if(!String.prototype.replaceAll)String.prototype.replaceAll=function(a,b){return a instanceof RegExp?this.replace(a,b):this.split(a).join(b)};"
 libs=re.sub(r'//# sourceMappingURL=.*','',libs).replace('</script','<\\/script')
+libs=shim+'\n'+old(rd(N+'/jspdf/dist/jspdf.umd.min.js'))+'\n;'+old(rd(N+'/svg2pdf.js/dist/svg2pdf.umd.min.js'));libs=re.sub(r'//# sourceMappingURL=.*','',libs).replace('</script','<\\/script')
 app=f"window.UR_ICON='{icon}';window.UR_FONT_R='{ttf('DejaVuSansCondensed.ttf')}';window.UR_FONT_B='{ttf('DejaVuSansCondensed-Bold.ttf')}';\n"+app.replace('</script','<\\/script')
 h=rd(H+'/src/template.html').replace('%ICON%',icon).replace('/*FONT*/',"@font-face{font-family:'UR Cond';font-weight:600;src:url(data:font/woff2;base64,"+wf+") format('woff2')}").replace('/*CSS*/',rd(H+'/src/style.css'))
 h=h.replace('/*LIBS*/',libs).replace('/*APP*/',app)
