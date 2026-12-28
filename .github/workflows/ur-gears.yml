@@ -112,11 +112,19 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: "mac-${{ matrix.name }}", path: "ur-gears/out/*.dmg", if-no-files-found: error }
 
+  # The signing key is private, so the app is signed by hand and committed as android/UR-Gears.apk.
+  # The unsigned app is handed over through a temporary branch.
   android-build:
+    if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
-      - run: android/build.sh
+      - run: |
+          android/build.sh
+          mkdir /tmp/h && cp android/out/UR-Gears-unsigned.apk android/out/apksigner.jar /tmp/h/ && cd /tmp/h
+          git init -q -b ur-gears-unsigned && git add . && git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -q -m "Unsigned UR Gears for Android"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ur-gears-unsigned
       - uses: actions/upload-artifact@v4
         with: { name: android-unsigned, path: "ur-gears/android/out/UR-Gears-unsigned.apk\nur-gears/android/out/apksigner.jar" }
 
