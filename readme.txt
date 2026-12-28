@@ -6,6 +6,19 @@ Xen Remote Desktop (by UR Frequency, developer Claude AI)
 - Linux:   xenremote_amd64.deb
 Source: https://github.com/engrubaidsite/xen-remote-desktop
 
+UR Gears 3.0 (made by Ubaid UR Rehman, UR Frequency)
+Gear drawing and gear design. Steps for SolidWorks, NX and NxMH, hand drawing, all values,
+calculations, PDF and a gear book. Works without internet.
+- Windows 10 / 11: https://github.com/engrubaidsite/store/releases/download/ur-gears/UR-Gears-Setup.exe
+- Windows 7 / 8: https://github.com/engrubaidsite/store/releases/download/ur-gears/UR-Gears-Setup-Windows7.exe
+- Android 7 +: https://github.com/engrubaidsite/store/releases/download/ur-gears/UR-Gears.apk
+- iPhone and iPad: open https://engrubaidsite.github.io/store/ur-gears/ in Safari, press Share, then Add to Home Screen
+- Mac, Apple Chip: https://github.com/engrubaidsite/store/releases/download/ur-gears/UR-Gears-Mac-Apple-Chip.dmg
+- Mac, Intel: https://github.com/engrubaidsite/store/releases/download/ur-gears/UR-Gears-Mac-Intel.dmg
+- Mac, Intel Old: https://github.com/engrubaidsite/store/releases/download/ur-gears/UR-Gears-Mac-Intel-Old.dmg
+- Linux (Ubuntu, Debian, Mint): https://github.com/engrubaidsite/store/releases/download/ur-gears/UR-Gears-amd64.deb
+- Linux (other): https://github.com/engrubaidsite/store/releases/download/ur-gears/UR-Gears-x86_64.AppImage
+
 UR Circuit Lab 1.3 (made by Ubaid UR Rehman using Claude, UR Frequency)
 Arduino, NodeMCU, ESP32 and Raspberry Pi simulator. Works without internet.
 Arduino Uno and Nano are free. Other boards need a license: students 1 year free, Pro from $1.
