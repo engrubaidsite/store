@@ -14,7 +14,7 @@ jobs:
         run: |
           bad=0; set +e; for s in ${{ matrix.set }}; do echo "##### $s"
           if [ $s = win ]; then ./UR-Circuit-Lab-Setup.exe //S; sleep 5; E="$LOCALAPPDATA/Programs/UR Circuit Lab/UR Circuit Lab.exe"; else hdiutil attach -nobrowse -mountpoint /tmp/v UR-Circuit-Lab-Mac-$s.dmg >/dev/null; rm -rf "/Applications/UR Circuit Lab.app"; cp -R /tmp/v/*.app /Applications/; hdiutil detach /tmp/v >/dev/null; codesign --verify --deep --strict "/Applications/UR Circuit Lab.app" && echo "signature ok"; E="/Applications/UR Circuit Lab.app/Contents/MacOS/UR Circuit Lab"; fi
-          node t.cjs lab "$E" || bad=1; done; exit $bad
+          D="$(dirname "$E")"; grep -rqaF -e "0HH6gVUJ0yG2k4qdlx_aOdUOM6wkPpPKu1ro6Hd10aNhVzgEjp6B9EAN2UtK" "$D/resources" "$D/../Resources" 2>/dev/null && echo "KEY GOOD" || { echo "KEY BAD"; bad=1; }; node t.cjs lab "$E" || bad=1; done; exit $bad
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 30
