@@ -3,7 +3,7 @@
 set -x
 adb install -r ur-gears/android/UR-Gears.apk || exit 1
 adb shell settings put global hide_error_dialogs 1
-adb shell pm grant com.urfrequency.urgears android.permission.WRITE_EXTERNAL_STORAGE; adb shell dumpsys package com.urfrequency.urgears | grep -i STORAGE; adb shell getprop ro.build.version.sdk
+adb shell pm grant com.urfrequency.urgears android.permission.WRITE_EXTERNAL_STORAGE; adb shell pm grant com.urfrequency.urgears android.permission.READ_EXTERNAL_STORAGE; adb shell dumpsys package com.urfrequency.urgears | grep -i STORAGE; adb shell getprop ro.build.version.sdk
 adb logcat -c; adb shell am start -W -n com.urfrequency.urgears/.MainActivity; sleep 20
 adb exec-out screencap -p > a1.png
 tap() { for k in $(seq 1 14); do adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb pull /sdcard/u.xml u.xml >/dev/null; P=$(python3 - "$1" <<'P'
