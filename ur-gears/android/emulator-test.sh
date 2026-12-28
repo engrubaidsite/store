@@ -16,10 +16,11 @@ for m in re.finditer(r'<node[^>]*>',s):
         a=list(map(int,re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n).groups()))
         if a[3]-a[1]>20 and a[1]<2150: print((a[0]+a[2])//2,(a[1]+a[3])//2); break
 P
-); [ -n "$P" ] && { echo "TAP $1 $P"; adb shell input tap $P; sleep 3; return 0; }; adb shell input swipe 500 1700 500 900 300; sleep 2; done; echo "NOT FOUND $1"; return 1; }
+); [ -n "$P" ] && { echo "TAP $1 $P"; adb shell input tap $P; sleep 3; return 0; }; adb shell input swipe 500 1500 500 1000 600; sleep 3; done; grep -o 'text="[^"]\+"' u.xml | head -60; echo "NOT FOUND $1"; return 1; }
 tap Helical && tap "Gear Drawing" && tap CAD && tap "Gear box" && tap "Load example"; sleep 3; adb exec-out screencap -p > a2.png
 tap "Download PDF"; sleep 12; adb exec-out screencap -p > a3.png
 adb shell ls -la "/sdcard/Download/UR\ Gears/" | tee ls.txt
 adb logcat -d | grep -iE "chromium.*(error|uncaught)|FATAL|AndroidRuntime" | tail -20
 adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 2; adb shell pidof com.urfrequency.urgears || echo "closed"
+sudo apt-get install -y -q webp >/dev/null 2>&1; for i in a1 a2 a3; do cwebp -quiet -resize 360 0 -q 40 $i.png -o $i.webp; echo "IMG $i $(base64 -w0 $i.webp)"; done
 grep -q "\.pdf" ls.txt && echo "ANDROID TEST OK" || exit 1
