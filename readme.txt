@@ -6,6 +6,19 @@ Xen Remote Desktop (by UR Frequency, developer Claude AI)
 - Linux:   xenremote_amd64.deb
 Source: https://github.com/engrubaidsite/xen-remote-desktop
 
+Mechanical 1.0 (made by Ubaid UR Rehman, UR Frequency)
+Gears, engines (piston, jet, rocket), hydraulics and workshop tools in one app, with drawings,
+calculations, PDF and books. Works without internet.
+- Windows 10 / 11: https://github.com/engrubaidsite/store/releases/download/mechanical/Mechanical-Setup.exe
+- Windows 7 / 8: https://github.com/engrubaidsite/store/releases/download/mechanical/Mechanical-Setup-Windows7.exe
+- Android 7 +: https://github.com/engrubaidsite/store/releases/download/mechanical/Mechanical.apk
+- iPhone and iPad: open https://engrubaidsite.github.io/store/mechanical/ in Safari, press Share, then Add to Home Screen
+- Mac, Apple Chip: https://github.com/engrubaidsite/store/releases/download/mechanical/Mechanical-Mac-Apple-Chip.dmg
+- Mac, Intel: https://github.com/engrubaidsite/store/releases/download/mechanical/Mechanical-Mac-Intel.dmg
+- Mac, Intel Old: https://github.com/engrubaidsite/store/releases/download/mechanical/Mechanical-Mac-Intel-Old.dmg
+- Linux (Ubuntu, Debian, Mint): https://github.com/engrubaidsite/store/releases/download/mechanical/Mechanical-amd64.deb
+- Linux (other): https://github.com/engrubaidsite/store/releases/download/mechanical/Mechanical-x86_64.AppImage
+
 UR Gears 3.0 (made by Ubaid UR Rehman, UR Frequency)
 Gear drawing and gear design. Steps for SolidWorks, NX and NxMH, hand drawing, all values,
 calculations, PDF and a gear book. Works without internet.

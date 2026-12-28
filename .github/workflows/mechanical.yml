@@ -1,0 +1,164 @@
+name: Mechanical apps
+
+# Builds Mechanical for Windows, Linux and Mac on their own kind of machine, opens every
+# app, designs a gearbox in it and saves a PDF. On main it then fills the "mechanical" release.
+
+on:
+  push:
+    branches: [main, mechanical-build]
+    paths:
+      - "mechanical/**"
+      - ".github/workflows/mechanical.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+    working-directory: mechanical
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: npm install --no-audit --no-fund
+      - name: Build for Windows 10 and 11, and for Windows 7 and 8
+        run: |
+          npx electron-builder --win --x64 --publish never
+          npx electron-builder --win --ia32 --publish never -c.electronVersion=22.3.27
+          test -f '/c/Program Files (x86)/NSIS/makensis.exe' || choco install nsis -y
+          node installer/make-installer.js
+          APP_DIR=win-ia32-unpacked SETUP_NAME=Mechanical-Setup-Windows7.exe node installer/make-installer.js
+          ls -la out
+      - name: Install, open, test and remove both
+        shell: pwsh
+        run: |
+          $exe = "$env:LOCALAPPDATA\Programs\Mechanical\Mechanical.exe"
+          foreach ($s in 'Mechanical-Setup.exe','Mechanical-Setup-Windows7.exe','Mechanical-Setup.exe') {
+            Start-Process -Wait "out\$s" -ArgumentList '/S'
+            if (-not (Test-Path $exe)) { throw "$s did not install" }
+            node smoke-test.js $exe
+            if ($LASTEXITCODE) { exit 1 }
+            Start-Sleep 2
+            Get-Process 'Mechanical' -ErrorAction SilentlyContinue | Stop-Process -Force
+            Start-Process -Wait "$env:LOCALAPPDATA\Programs\Mechanical\Uninstall.exe" -ArgumentList '/S'
+            foreach ($t in 1..30) { if (-not (Test-Path $exe)) { break }; Start-Sleep 1 }
+            if (Test-Path $exe) { throw 'Not uninstalled' }
+            Write-Host "WINDOWS OK $s"
+          }
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: "mechanical/out/Mechanical-Setup*.exe", if-no-files-found: error }
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: npm install --no-audit --no-fund && npx electron-builder --linux --x64 --publish never && ls -la out
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: "mechanical/out/Mechanical-*.deb\nmechanical/out/Mechanical-*.AppImage", if-no-files-found: error }
+
+  try-linux:
+    needs: linux
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-22.04, ubuntu-24.04, ubuntu-26.04] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - uses: actions/download-artifact@v4
+        with: { name: linux, path: mechanical/built }
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb ./built/Mechanical-amd64.deb
+          xvfb-run -a node smoke-test.js mechanical-app
+          chmod +x built/*.AppImage
+          APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a node smoke-test.js built/Mechanical-x86_64.AppImage --no-sandbox
+          sudo apt-get remove -y -q mechanical
+          test ! -e /etc/apparmor.d/mechanical-app && ! command -v mechanical-app && echo "LINUX OK"
+
+  mac:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-15, arch: arm64, dir: mac-arm64, name: Apple-Chip, electron: 33.4.11 }
+          - { os: macos-15-intel, arch: x64, dir: mac, name: Intel, electron: 33.4.11 }
+          - { os: macos-15-intel, arch: x64, dir: mac, name: Intel-Old, electron: 19.1.9 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: |
+          npm install --no-audit --no-fund
+          npx electron-builder --mac --${{ matrix.arch }} --publish never -c.electronVersion=${{ matrix.electron }}
+          build/make-dmg.sh out/${{ matrix.dir }} out/Mechanical-Mac-${{ matrix.name }}.dmg
+          hdiutil attach -nobrowse -mountpoint /tmp/v out/Mechanical-Mac-${{ matrix.name }}.dmg
+          cp -R "/tmp/v/Mechanical.app" /Applications/ && ls /tmp/v && hdiutil detach /tmp/v
+          codesign --verify --deep --strict "/Applications/Mechanical.app"
+          /usr/libexec/PlistBuddy -c "Print LSMinimumSystemVersion" "/Applications/Mechanical.app/Contents/Info.plist"
+          node smoke-test.js "/Applications/Mechanical.app/Contents/MacOS/Mechanical" && echo "MAC OK ${{ matrix.name }}"
+      - uses: actions/upload-artifact@v4
+        with: { name: "mac-${{ matrix.name }}", path: "mechanical/out/*.dmg", if-no-files-found: error }
+
+  # The signing key is private, so the app is signed by hand and committed as android/Mechanical.apk.
+  # The unsigned app is handed over through a temporary branch.
+  android-build:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          android/build.sh
+          mkdir /tmp/h && cp android/out/Mechanical-unsigned.apk android/out/apksigner.jar /tmp/h/ && cd /tmp/h
+          git init -q -b mechanical-unsigned && git add . && git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -q -m "Unsigned Mechanical for Android"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" mechanical-unsigned
+      - uses: actions/upload-artifact@v4
+        with: { name: android-unsigned, path: "mechanical/android/out/Mechanical-unsigned.apk\nmechanical/android/out/apksigner.jar" }
+
+  android-try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { api: [28, 34] } }
+    steps:
+      - uses: actions/checkout@v4
+      - id: has
+        run: test -f android/Mechanical.apk && echo "yes=1" >> "$GITHUB_OUTPUT" || echo "No signed app yet"
+      - if: steps.has.outputs.yes
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - if: steps.has.outputs.yes
+        uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: "${{ matrix.api }}", target: google_apis, arch: x86_64, profile: pixel_5, disable-animations: true, script: bash mechanical/android/emulator-test.sh }
+      - if: always() && steps.has.outputs.yes
+        uses: actions/upload-artifact@v4
+        with: { name: "android-${{ matrix.api }}", path: "*.png\n*.xml" }
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: [windows, try-linux, mac, android-try]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: mechanical/built }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir assets; find built -type f \( -name 'Mechanical-Setup*.exe' -o -name '*.deb' -o -name '*.AppImage' -o -name '*.dmg' \) -exec cp {} assets/ \;
+          cp android/Mechanical.apk assets/; ls -la assets; test $(ls assets | wc -l) = 8
+          N="Mechanical 1.0: gears, engines (piston, jet, rocket), hydraulics and workshop tools in one app, with drawings, calculations, PDF and books. Works without internet. This release always holds the newest build, so the download links stay the same."
+          gh release view mechanical >/dev/null 2>&1 && gh release upload mechanical assets/* --clobber || gh release create mechanical assets/* --title "Mechanical" --notes "$N"
