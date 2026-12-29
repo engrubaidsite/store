@@ -5,7 +5,7 @@ from fontTools import subset
 from fontTools.ttLib import TTFont
 H=os.path.dirname(os.path.abspath(__file__));N=sys.argv[1] if len(sys.argv)>1 else H+'/node_modules'
 rd=lambda p:open(p,encoding='utf8').read();b64=lambda b:base64.b64encode(b).decode()
-app='\n'.join(rd(f'{H}/src/{f}.js') for f in ['engine','model','design','calc','tools-old','tools','hyd','eng','steps','draw','figs','book','books','oldpages','pdf','ui','shell'])
+app='\n'.join(rd(f'{H}/src/{f}.js') for f in ['engine','model','design','calc','tools-old','tools','hyd','eng','steps','draw','figs','book','books','oldpages','pdf','ui','bookx','reader','shell'])
 chars=set(app)|set(map(chr,range(32,127)))
 def ttf(f):
     o=subset.Options();o.hinting=False;o.layout_features=[];o.name_IDs=['*'];o.notdef_outline=True;o.glyph_names=False
@@ -32,9 +32,9 @@ h=h.replace('/*LIBS*/',libs).replace('/*APP*/',app)
 os.makedirs(H+'/app',exist_ok=True);open(H+'/app/index.html','w',encoding='utf8').write(h);
 # The same page as an installable web app (iPhone, iPad and any browser)
 import hashlib
-v=hashlib.sha1(h.encode()).hexdigest()[:10]
+v=hashlib.sha1(h.encode()+b''.join(open(H+'/app/books/'+f,'rb').read() for f in sorted(os.listdir(H+'/app/books')))).hexdigest()[:10]
 w=h.replace('<!--HEAD-->','<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="build/icon-180.png"><link rel="icon" href="build/icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Mechanical"><meta name="apple-mobile-web-app-status-bar-style" content="black"><script>window.UR_PWA=1;if("serviceWorker" in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js")})</script>')
 open(H+'/index.html','w',encoding='utf8').write(w)
 open(H+'/manifest.webmanifest','w').write('{"name":"Mechanical","short_name":"Mechanical","start_url":"./index.html","scope":"./","display":"standalone","background_color":"#131a16","theme_color":"#131a16","description":"Gears, engines, hydraulics and tools. Works without internet.","icons":[{"src":"build/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"build/icon-512.png","sizes":"512x512","type":"image/png"}]}')
-open(H+'/sw.js','w').write("const C='mech-"+v+"',F=['./','index.html','manifest.webmanifest','build/icon-192.png','build/icon-180.png'];\nself.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting()));});\nself.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('mech-')&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()));});\nself.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(r=>r||fetch(e.request)));});\n")
+open(H+'/sw.js','w').write("const C='mech-"+v+"',F=['./','index.html','manifest.webmanifest','build/icon-192.png','build/icon-180.png','app/books/hbk.js','app/books/ebk.js','app/books/fbk.js'];\nself.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting()));});\nself.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('mech-')&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()));});\nself.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(r=>r||fetch(e.request).then(n=>{if(n.ok&&/books\\//.test(e.request.url)){const k=n.clone();caches.open(C).then(c=>c.put(e.request,k));}return n;})));});\n")
 print('app/index.html',len(h)//1024,'KB')

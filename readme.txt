@@ -6,9 +6,9 @@ Xen Remote Desktop (by UR Frequency, developer Claude AI)
 - Linux:   xenremote_amd64.deb
 Source: https://github.com/engrubaidsite/xen-remote-desktop
 
-Mechanical 1.0 (made by Ubaid UR Rehman, UR Frequency)
+Mechanical 1.1 (made by Ubaid UR Rehman, UR Frequency)
 Gears, engines (piston, jet, rocket), hydraulics and workshop tools in one app, with drawings,
-calculations, PDF and books. Works without internet.
+calculations, PDF and three full books (Hydraulics Handbook, Engine Design, Engine Formulas). Works without internet.
 - Windows 10 / 11: https://github.com/engrubaidsite/store/releases/download/mechanical/Mechanical-Setup.exe
 - Windows 7 / 8: https://github.com/engrubaidsite/store/releases/download/mechanical/Mechanical-Setup-Windows7.exe
 - Android 7 +: https://github.com/engrubaidsite/store/releases/download/mechanical/Mechanical.apk
