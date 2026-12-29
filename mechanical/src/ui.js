@@ -152,4 +152,4 @@ document.addEventListener('click',function(e){var t=e.target.closest?e.target.cl
 window.addEventListener('hashchange',route3);
 /* iPhone and web: say once how to put the app on the home screen */
 /* Android back button: true if the app handled it */
-window.urBack=function(){if(el('dlg').className){el('dlg').className='';return true;}if((location.hash||'#/')!='#/'){history.back();return true;}return false;};
+window.urBack=function(){if(xzOff())return true;if(el('dlg').className){el('dlg').className='';return true;}if((location.hash||'#/')!='#/'){history.back();return true;}return false;};

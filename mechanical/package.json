@@ -1,7 +1,7 @@
 {
   "name": "mechanical",
   "productName": "Mechanical",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Gears, engines, hydraulics and workshop tools. Works without internet.",
   "main": "main.js",
   "author": { "name": "Ubaid UR Rehman", "email": "ubaidurrehman@urubaid.site" },
@@ -12,7 +12,7 @@
     "productName": "Mechanical",
     "copyright": "Ubaid UR Rehman, UR Frequency",
     "directories": { "output": "out", "buildResources": "build" },
-    "files": ["main.js", "app/index.html", "build/icon.png"],
+    "files": ["main.js", "app/index.html", "app/books/*.js", "build/icon.png"],
     "win": { "target": ["dir"], "icon": "build/icon.ico" },
     "mac": { "target": ["dir"], "icon": "build/icon.png", "category": "public.app-category.education", "identity": null },
     "linux": {
