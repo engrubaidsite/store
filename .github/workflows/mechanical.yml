@@ -93,7 +93,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-15, arch: arm64, dir: mac-arm64, name: Apple-Chip, electron: 33.4.11 }
           - { os: macos-15-intel, arch: x64, dir: mac, name: Intel, electron: 33.4.11 }
           - { os: macos-15-intel, arch: x64, dir: mac, name: Intel-Old, electron: 19.1.9 }
     steps:
@@ -111,6 +110,36 @@ jobs:
           node smoke-test.js "/Applications/Mechanical.app/Contents/MacOS/Mechanical" && echo "MAC OK ${{ matrix.name }}"
       - uses: actions/upload-artifact@v4
         with: { name: "mac-${{ matrix.name }}", path: "mechanical/out/*.dmg", if-no-files-found: error }
+
+  # GitHub has few Macs with an Apple chip, so this one runs and publishes by itself and does not hold back the others.
+  mac-apple-chip:
+    permissions: { contents: write }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-15, arch: arm64, dir: mac-arm64, name: Apple-Chip, electron: 33.4.11 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: |
+          npm install --no-audit --no-fund
+          npx electron-builder --mac --${{ matrix.arch }} --publish never -c.electronVersion=${{ matrix.electron }}
+          build/make-dmg.sh out/${{ matrix.dir }} out/Mechanical-Mac-${{ matrix.name }}.dmg
+          hdiutil attach -nobrowse -mountpoint /tmp/v out/Mechanical-Mac-${{ matrix.name }}.dmg
+          cp -R "/tmp/v/Mechanical.app" /Applications/ && ls /tmp/v && hdiutil detach /tmp/v
+          codesign --verify --deep --strict "/Applications/Mechanical.app"
+          /usr/libexec/PlistBuddy -c "Print LSMinimumSystemVersion" "/Applications/Mechanical.app/Contents/Info.plist"
+          node smoke-test.js "/Applications/Mechanical.app/Contents/MacOS/Mechanical" && echo "MAC OK ${{ matrix.name }}"
+      - uses: actions/upload-artifact@v4
+        with: { name: "mac-${{ matrix.name }}", path: "mechanical/out/*.dmg", if-no-files-found: error }
+      - if: github.ref == 'refs/heads/main'
+        working-directory: .
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release upload mechanical mechanical/out/Mechanical-Mac-Apple-Chip.dmg --clobber
 
   # The signing key is private, so the app is signed by hand and committed as android/Mechanical.apk.
   # The unsigned app is handed over through a temporary branch.
@@ -178,6 +207,6 @@ jobs:
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           mkdir assets; find built -type f \( -name 'Mechanical-Setup*.exe' -o -name '*.deb' -o -name '*.AppImage' -o -name '*.dmg' \) -exec cp {} assets/ \;
-          cp android/Mechanical.apk assets/; ls -la assets; test $(ls assets | wc -l) = 8
+          cp android/Mechanical.apk assets/; ls -la assets; rm -f assets/*Apple-Chip*; test $(ls assets | wc -l) = 7
           N="Mechanical 1.1: gears, engines (piston, jet, rocket), hydraulics and workshop tools in one app, with drawings, calculations, PDF and three full books. Works without internet. This release always holds the newest build, so the download links stay the same."
           gh release view mechanical >/dev/null 2>&1 && gh release upload mechanical assets/* --clobber && gh release edit mechanical --notes "$N" || gh release create mechanical assets/* --title "Mechanical" --notes "$N"
