@@ -32,6 +32,20 @@ calculations, PDF and a gear book. Works without internet.
 - Linux (Ubuntu, Debian, Mint): https://github.com/engrubaidsite/store/releases/download/ur-gears/UR-Gears-amd64.deb
 - Linux (other): https://github.com/engrubaidsite/store/releases/download/ur-gears/UR-Gears-x86_64.AppImage
 
+Hydraulic 1.0 (made by Ubaid UR Rehman using Claude, UR Frequency)
+Design and simulate hydraulic systems, with real looking parts and ISO symbols, 20 examples,
+an AI that builds and checks, and a book. Works without internet.
+The basic parts, 5 examples and the book are free. Students 1 year free, Pro from $1.
+- Windows 10 / 11: https://github.com/engrubaidsite/store/raw/main/Hydraulic-Setup.exe
+- Windows 7 / 8: https://github.com/engrubaidsite/store/raw/main/Hydraulic-Setup-Windows7.exe
+- Android 7 +: https://github.com/engrubaidsite/store/raw/main/Hydraulic.apk
+- iPhone and iPad: open https://engrubaidsite.github.io/store/hydraulic/ in Safari, press Share, then Add to Home Screen
+- Mac, Apple Chip: https://github.com/engrubaidsite/store/raw/main/Hydraulic-Mac-Apple-Chip.dmg
+- Mac, Intel: https://github.com/engrubaidsite/store/raw/main/Hydraulic-Mac-Intel.dmg
+- Mac, Intel Old: https://github.com/engrubaidsite/store/raw/main/Hydraulic-Mac-Intel-Old.dmg
+- Linux (Ubuntu, Debian, Mint): https://github.com/engrubaidsite/store/raw/main/hydraulic_amd64.deb
+- Linux (other): https://github.com/engrubaidsite/store/raw/main/Hydraulic-x86_64.AppImage
+
 UR Circuit Lab 1.3 (made by Ubaid UR Rehman using Claude, UR Frequency)
 Arduino, NodeMCU, ESP32 and Raspberry Pi simulator. Works without internet.
 Arduino Uno and Nano are free. Other boards need a license: students 1 year free, Pro from $1.
