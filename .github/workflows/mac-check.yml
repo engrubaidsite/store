@@ -2,29 +2,19 @@ name: Mac check
 on: { push: { branches: [mac-check] } }
 permissions: { contents: read }
 jobs:
-  android:
-    runs-on: ubuntu-latest
-    timeout-minutes: 14
-    strategy: { fail-fast: false, matrix: { include: [{ api: 34, app: Hydraulic, id: com.urfrequency.hydraulic, gpu: swangle_indirect }, { api: 33, app: Hydraulic, id: com.urfrequency.hydraulic, gpu: swangle_indirect }, { api: 34, app: Hydraulic, id: com.urfrequency.hydraulic, gpu: guest }, { api: 34, app: Hydraulic, id: com.urfrequency.hydraulic, gpu: lavapipe }] } }
+  desk:
+    strategy: { fail-fast: false, matrix: { include: [ { os: macos-15, set: Apple-Chip }, { os: macos-15-intel, set: "Intel Intel-Old" }, { os: windows-latest, set: "win win7" } ] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-        with: { sparse-checkout: "${{ matrix.app }}.apk", sparse-checkout-cone-mode: false }
-      - run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          sudo apt-get install -y -q webp >/dev/null
-          cat > t.sh <<'S'
-          A="timeout 40 adb"
-          sleep 40
-          $A install -r ${{ matrix.app }}.apk
-          $A shell am start -W -n ${{ matrix.id }}/${{ matrix.id }}.MainActivity
-          for i in 1 2 3 4 5 6; do sleep 6; echo "ALIVE $i $($A shell pidof ${{ matrix.id }})"; done
-          $A exec-out screencap -p > a1.png
-          $A shell input tap 90 290; $A shell input tap 90 350; sleep 6
-          $A exec-out screencap -p > a2.png
-          echo "ALIVE end $($A shell pidof ${{ matrix.id }})"
-          $A logcat -d | grep -iE "chromium.*(error|uncaught)|FATAL|AndroidRuntime" | tail -8
-          for i in a1 a2; do cwebp -quiet -resize 420 0 -q 45 $i.png -o $i.webp; echo "IMG $i $(base64 -w0 $i.webp)"; done
-          S
-      - uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: "${{ matrix.api }}", target: google_apis, arch: x86_64, profile: pixel_5, ram-size: 4096M, cores: 4, disable-animations: true, emulator-options: "-no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim -camera-back none", script: bash t.sh }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - shell: bash
+        run: |
+          bad=0; set +e; for s in ${{ matrix.set }}; do echo "##### $s"
+          case $s in win*) F=Hydraulic-Setup.exe; [ $s = win7 ] && F=Hydraulic-Setup-Windows7.exe; ./$F //S; sleep 6; E="$LOCALAPPDATA/Programs/Hydraulic/Hydraulic.exe";; *) hdiutil attach -nobrowse -mountpoint /tmp/v Hydraulic-Mac-$s.dmg >/dev/null; rm -rf "/Applications/Hydraulic.app"; cp -R /tmp/v/*.app /Applications/; hdiutil detach /tmp/v >/dev/null; codesign --verify --deep --strict "/Applications/Hydraulic.app" && echo "signature ok"; E="/Applications/Hydraulic.app/Contents/MacOS/Hydraulic";; esac
+          SHOT=s-$s node t.cjs hyd "$E" || bad=1; sleep 3; done; exit $bad
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "shots-${{ matrix.os }}", path: "*.png" }
