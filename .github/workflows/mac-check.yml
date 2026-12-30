@@ -5,7 +5,7 @@ jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 14
-    strategy: { fail-fast: false, matrix: { include: [{ api: 34, app: v-a, id: com.urfrequency.hydraulic }, { api: 34, app: v-b, id: com.urfrequency.hydraulic }, { api: 34, app: v-c, id: com.urfrequency.hydraulic }, { api: 34, app: v-d, id: com.urfrequency.hydraulic }, { api: 34, app: v-e, id: com.urfrequency.hydraulic }, { api: 34, app: v-f, id: com.urfrequency.hydraulic }, { api: 34, app: v-g, id: com.urfrequency.hydraulic }, { api: 34, app: v-h, id: com.urfrequency.hydraulic }, { api: 34, app: v-i, id: com.urfrequency.hydraulic }, { api: 34, app: v-j, id: com.urfrequency.hydraulic }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ api: 34, app: Hydraulic, id: com.urfrequency.hydraulic, gpu: swangle_indirect }, { api: 33, app: Hydraulic, id: com.urfrequency.hydraulic, gpu: swangle_indirect }, { api: 34, app: Hydraulic, id: com.urfrequency.hydraulic, gpu: guest }, { api: 34, app: Hydraulic, id: com.urfrequency.hydraulic, gpu: lavapipe }] } }
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: "${{ matrix.app }}.apk", sparse-checkout-cone-mode: false }
@@ -27,4 +27,4 @@ jobs:
           for i in a1 a2; do cwebp -quiet -resize 420 0 -q 45 $i.png -o $i.webp; echo "IMG $i $(base64 -w0 $i.webp)"; done
           S
       - uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: "${{ matrix.api }}", target: google_apis, arch: x86_64, profile: pixel_5, ram-size: 4096M, cores: 4, disable-animations: true, emulator-options: "-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none", script: bash t.sh }
+        with: { api-level: "${{ matrix.api }}", target: google_apis, arch: x86_64, profile: pixel_5, ram-size: 4096M, cores: 4, disable-animations: true, emulator-options: "-no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim -camera-back none", script: bash t.sh }
