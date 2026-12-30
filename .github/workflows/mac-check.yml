@@ -5,7 +5,7 @@ jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 14
-    strategy: { fail-fast: false, matrix: { include: [{ api: 34, app: v-n1, id: com.urfrequency.hydraulic }, { api: 34, app: v-n2, id: com.urfrequency.hydraulic }, { api: 34, app: v-n3, id: com.urfrequency.hydraulic }, { api: 34, app: v-n4, id: com.urfrequency.hydraulic }, { api: 34, app: v-n5, id: com.urfrequency.hydraulic }, { api: 34, app: v-n6, id: com.urfrequency.hydraulic }, { api: 34, app: v-n7, id: com.urfrequency.hydraulic }, { api: 34, app: v-n8, id: com.urfrequency.hydraulic }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ api: 34, app: v-a, id: com.urfrequency.hydraulic }, { api: 34, app: v-b, id: com.urfrequency.hydraulic }, { api: 34, app: v-c, id: com.urfrequency.hydraulic }, { api: 34, app: v-d, id: com.urfrequency.hydraulic }, { api: 34, app: v-e, id: com.urfrequency.hydraulic }, { api: 34, app: v-f, id: com.urfrequency.hydraulic }, { api: 34, app: v-g, id: com.urfrequency.hydraulic }, { api: 34, app: v-h, id: com.urfrequency.hydraulic }, { api: 34, app: v-i, id: com.urfrequency.hydraulic }, { api: 34, app: v-j, id: com.urfrequency.hydraulic }] } }
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: "${{ matrix.app }}.apk", sparse-checkout-cone-mode: false }
