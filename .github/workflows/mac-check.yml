@@ -4,8 +4,8 @@ permissions: { contents: read }
 jobs:
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy: { fail-fast: false, matrix: { api: [33, 34] } }
+    timeout-minutes: 12
+    strategy: { fail-fast: false, matrix: { api: [31, 34] } }
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: Hydraulic.apk, sparse-checkout-cone-mode: false }
@@ -19,7 +19,7 @@ jobs:
           adb logcat -c
           adb shell settings put global hide_error_dialogs 1
           adb shell am start -W -n com.urfrequency.hydraulic/com.urfrequency.hydraulic.MainActivity
-          sleep 45
+          for i in 1 2 3 4 5 6 7 8 9; do sleep 5; adb shell cat /proc/meminfo | grep -E "MemAvail" ; done; adb shell dumpsys meminfo com.urfrequency.hydraulic | grep -E "TOTAL" | head -2
           cat > tap.py <<'P'
           import re, subprocess, sys, time
           def dump():
@@ -44,4 +44,4 @@ jobs:
           adb shell pidof com.urfrequency.hydraulic && echo "GOOD app runs"
           S
       - uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: "${{ matrix.api }}", target: google_apis, arch: x86_64, profile: pixel_5, disable-animations: true, script: bash t.sh }
+        with: { api-level: "${{ matrix.api }}", target: google_apis, arch: x86_64, profile: pixel_5, disable-animations: true, ram-size: 4096M, script: bash t.sh }
