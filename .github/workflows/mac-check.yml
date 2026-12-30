@@ -5,7 +5,7 @@ jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 14
-    strategy: { fail-fast: false, matrix: { include: [{ api: 34, app: v-text, id: com.urfrequency.hydraulic }, { api: 34, app: v-back, id: com.urfrequency.hydraulic }, { api: 34, app: v-logo, id: com.urfrequency.hydraulic }, { api: 34, app: v-parts, id: com.urfrequency.hydraulic }, { api: 34, app: v-pipes, id: com.urfrequency.hydraulic }, { api: 34, app: v-svg, id: com.urfrequency.hydraulic }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ api: 34, app: v-n1, id: com.urfrequency.hydraulic }, { api: 34, app: v-n2, id: com.urfrequency.hydraulic }, { api: 34, app: v-n3, id: com.urfrequency.hydraulic }, { api: 34, app: v-n4, id: com.urfrequency.hydraulic }, { api: 34, app: v-n5, id: com.urfrequency.hydraulic }, { api: 34, app: v-n6, id: com.urfrequency.hydraulic }, { api: 34, app: v-n7, id: com.urfrequency.hydraulic }, { api: 34, app: v-n8, id: com.urfrequency.hydraulic }] } }
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: "${{ matrix.app }}.apk", sparse-checkout-cone-mode: false }
