@@ -20,7 +20,7 @@ jobs:
         with: { name: "shots-${{ matrix.os }}", path: "*.png" }
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 14
     strategy: { fail-fast: false, matrix: { api: [29, 34] } }
     steps:
       - uses: actions/checkout@v4
