@@ -112,7 +112,7 @@ data(){const ym=S.ym,[y,m]=ym.split('-').map(Number),E=DB.entries.filter(e=>e.da
 debt(){const who=S.dt===3&&S.who!=null&&people().find(p=>p.k===S.who);if(who)return personPage(who);S.who=null;const D=DB.debts,open=D.filter(d=>left(d)>0),done=D.filter(d=>left(d)<=0);
   const late=d=>{const x=new Date();x.setMonth(x.getMonth()-3);return (d.date.length===7?d.date+'-28':d.date)<iso(x)};
   let h=`<div class="head"><h1>Debt</h1></div><div class="seg s4">${['Graph','Turned back','Not yet','Person'].map((l,i)=>`<button data-dt="${i}" class="${S.dt===i?'on':''}">${l}</button>`).join('')}</div>`;
-  if(S.dt===0){const g={},b={};D.forEach(d=>{g[d.person]=(g[d.person]||0)+d.amount;b[d.person]=(b[d.person]||0)+Math.min(d.amount,paid(d))});
+  if(S.dt===0){const g={},b={};people().forEach(p=>{g[p.name]=p.given;b[p.name]=p.back});
     const top=Object.keys(g).sort((x,y)=>g[y]-g[x]),col=['#1fae4b','#3987e5','#c98500','#d55181','#9085e9'],big=top.slice(0,5),mk=o=>[...big.map((p,i)=>({l:p,v:o[p],c:col[i]})),...(top.length>5?[{l:'Others',v:sum(top.slice(5),p=>o[p]),c:'#7a8f82'}]:[])];
     const tg=sum(D,d=>d.amount),tb=sum(Object.values(b),x=>x);
     h+=D.length?`<div class="cards"><div class="card"><h2>Going out</h2>${donut(mk(g),'Given')}</div><div class="card"><h2>Coming in</h2>${donut(mk(b),'Came back',{total:tg,midv:tb})}<p class="sm mut" style="margin:10px 0 0">The dark part of the circle is still outside.</p></div></div>

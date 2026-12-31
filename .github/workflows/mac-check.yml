@@ -20,7 +20,9 @@ jobs:
         run: |
           gh release download hisab-cash -R engrubaidsite/store -p "*.exe" -D old
           $o=(Get-ChildItem old\*.exe)[0].FullName; Start-Process $o /S -Wait; Start-Sleep 5
-          $e=(Get-ChildItem "$env:LOCALAPPDATA\Programs","$env:ProgramFiles" -Recurse -Filter "Hisab Cash.exe" -EA 0)[0].FullName
+          Get-ChildItem old | % { echo "RESULT file $($_.Name) $($_.Length)" }
+          $k=Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*,HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* -EA 0 | ? { $_.DisplayName -like "Hisab*" } | select -First 1; echo "RESULT reg $($k.DisplayName) | $($k.UninstallString)"
+          $e=Join-Path (Split-Path ($k.UninstallString -replace '^"([^"]+)".*','$1')) 'Hisab Cash.exe'
           echo "RESULT old $((Get-Item $e).VersionInfo.ProductVersion) $e"
           Get-Process "Hisab Cash" -EA 0 | Stop-Process -Force
           New-Item -Force -ItemType Directory "$env:APPDATA\Hisab Cash" | Out-Null; Copy-Item data.json "$env:APPDATA\Hisab Cash\data.json" -Force
@@ -51,9 +53,9 @@ jobs:
           $A shell am force-stop com.urfrequency.hisabapp
           D=/data/data/com.urfrequency.hisabapp/files; O=$($A shell stat -c %u:%g $D | tr -d '\r'); $A push data.json $D/data.json; $A shell "chown $O $D/data.json; restorecon $D/data.json"
           $A shell am start -W -n com.urfrequency.hisabapp/com.urfrequency.cashbook.MainActivity; sleep 12
-          $A shell input tap 450 2110; sleep 3; $A exec-out screencap -p > a1.png; $A shell input tap 930 390; sleep 3; $A exec-out screencap -p > a2.png
+          $A shell input tap 450 2110; sleep 3; $A exec-out screencap -p > a1.png; $A shell input tap 910 370; sleep 3; $A exec-out screencap -p > a2.png
           $A shell input tap 400 1250; sleep 3; $A exec-out screencap -p > a3.png
-          echo "RESULT alive $($A shell pidof com.urfrequency.hisabapp)"; $A logcat -d | grep -iE "chromium.*(error|uncaught)|FATAL" | tail -4
+          echo "RESULT alive $($A shell pidof com.urfrequency.hisabapp)"; $A logcat -d | grep -iE "uncaught|FATAL|Fatal signal|hisabapp.*(died|kill|crash|finish)|ActivityTaskManager.*START|RenderProcessGone|signal [0-9]+" | tail -25 | sed "s/^/RESULT L /"
           for i in a1 a2 a3; do cwebp -quiet -resize 420 0 -q 45 $i.png -o $i.webp; echo "IMG $i $(base64 -w0 $i.webp)"; done
           S
       - uses: reactivecircus/android-emulator-runner@v2
