@@ -1,4 +1,6 @@
 'use strict';
+// phones with an old Android WebView
+if(![].at)Object.defineProperty(Array.prototype,'at',{configurable:true,writable:true,value:function(i){return this[i<0?this.length+i:i]}});
 const APPN=(window.CFG&&CFG.name)||'UR-Cash-Book',APPF=APPN.replace(/ /g,'-');
 const N=window.Native||null, $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];

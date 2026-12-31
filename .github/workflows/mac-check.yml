@@ -2,41 +2,10 @@ name: Mac check
 on: { push: { branches: [mac-check] } }
 permissions: { contents: read }
 jobs:
-  pc:
-    strategy: { fail-fast: false, matrix: { include: [ { os: windows-latest, t: --win }, { os: ubuntu-latest, t: --linux } ] } }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 14
-    steps:
-      - uses: actions/checkout@v4
-        with: { sparse-checkout: "hisab-cash\nup.cjs\ndata.json", sparse-checkout-cone-mode: false }
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - { run: "npm install --no-audit --no-fund && npx electron-builder ${{ matrix.t }} --publish never", working-directory: hisab-cash }
-      - uses: actions/upload-artifact@v4
-        with: { name: "hc-${{ matrix.os }}", path: "hisab-cash/out/Hisab-Cash*.*", retention-days: 1 }
-      - if: runner.os == 'Windows'
-        shell: pwsh
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          gh release download hisab-cash -R engrubaidsite/store -p "*.exe" -D old
-          $o=(Get-ChildItem old\*.exe)[0].FullName; Start-Process $o /S -Wait; Start-Sleep 5
-          Get-ChildItem old | % { echo "RESULT file $($_.Name) $($_.Length)" }
-          $k=Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*,HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* -EA 0 | ? { $_.DisplayName -like "Hisab*" } | select -First 1; echo "RESULT reg $($k.DisplayName) | $($k.UninstallString)"
-          $e=Join-Path (Split-Path ($k.UninstallString -replace '^"([^"]+)".*','$1')) 'Hisab Cash.exe'
-          echo "RESULT old $((Get-Item $e).VersionInfo.ProductVersion) $e"
-          Get-Process "Hisab Cash" -EA 0 | Stop-Process -Force
-          New-Item -Force -ItemType Directory "$env:APPDATA\Hisab Cash" | Out-Null; Copy-Item data.json "$env:APPDATA\Hisab Cash\data.json" -Force
-          Start-Process hisab-cash\out\Hisab-Cash-Setup.exe /S -Wait; Start-Sleep 5; Get-Process "Hisab Cash" -EA 0 | Stop-Process -Force
-          echo "RESULT new $((Get-Item $e).VersionInfo.ProductVersion)"
-          node up.cjs $e
-      - if: runner.os == 'Linux'
-        run: |
-          sudo apt-get install -y -q ./hisab-cash/out/*.deb >/dev/null; mkdir -p "$HOME/.config/Hisab Cash"; cp data.json "$HOME/.config/Hisab Cash/"
-          xvfb-run -a node up.cjs "$(readlink -f "$(which hisab-cash)")"
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 14
-    strategy: { fail-fast: false, matrix: { api: [29, 34] } }
+    strategy: { fail-fast: false, matrix: { include: [ { api: 29, id: hisabapp }, { api: 33, id: hisabapp }, { api: 34, id: hisabapp }, { api: 34, id: cashbook }, { api: 35, id: hisabapp } ] } }
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: "hisab-cash/android\nnew.apk\ndata.json", sparse-checkout-cone-mode: false }
@@ -44,18 +13,18 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm; sudo apt-get install -y -q webp >/dev/null
           cat > t.sh <<'S'
-          A="timeout 60 adb"; sleep 15
+          A="timeout 60 adb"; sleep 75
           echo "RESULT old $($A install -r hisab-cash/android/Hisab-Cash.apk 2>&1 | tail -1)"
           echo "RESULT new $($A install -r new.apk 2>&1 | tail -1)"
           echo "RESULT both $($A shell pm list packages com.urfrequency | tr '\r\n' '  ')"
           $A root; sleep 5
-          $A shell am start -W -n com.urfrequency.hisabapp/com.urfrequency.cashbook.MainActivity; sleep 12
-          $A shell am force-stop com.urfrequency.hisabapp
-          D=/data/data/com.urfrequency.hisabapp/files; O=$($A shell stat -c %u:%g $D | tr -d '\r'); $A push data.json $D/data.json; $A shell "chown $O $D/data.json; restorecon $D/data.json"
-          $A shell am start -W -n com.urfrequency.hisabapp/com.urfrequency.cashbook.MainActivity; sleep 12
+          $A shell am start -W -n com.urfrequency.${{ matrix.id }}/com.urfrequency.cashbook.MainActivity; sleep 12
+          $A shell am force-stop com.urfrequency.${{ matrix.id }}
+          D=/data/data/com.urfrequency.${{ matrix.id }}/files; O=$($A shell stat -c %u:%g $D | tr -d '\r'); $A push data.json $D/data.json; $A shell "chown $O $D/data.json; restorecon $D/data.json"
+          $A shell am start -W -n com.urfrequency.${{ matrix.id }}/com.urfrequency.cashbook.MainActivity; sleep 12
           $A shell input tap 450 2110; sleep 3; $A exec-out screencap -p > a1.png; $A shell input tap 910 370; sleep 3; $A exec-out screencap -p > a2.png
           $A shell input tap 400 1250; sleep 3; $A exec-out screencap -p > a3.png
-          echo "RESULT alive $($A shell pidof com.urfrequency.hisabapp)"; $A logcat -d | grep -iE "uncaught|FATAL|Fatal signal|hisabapp.*(died|kill|crash|finish)|ActivityTaskManager.*START|RenderProcessGone|signal [0-9]+" | tail -25 | sed "s/^/RESULT L /"
+          echo "RESULT alive $($A shell pidof com.urfrequency.${{ matrix.id }})"; $A logcat -d | grep -E "Uncaught|FATAL|Fatal signal|lowmemorykiller|lmkd.*[Kk]ill|ActivityManager: (Killing|Process).*urfrequency|RenderProcessGone|app died" | tail -12 | sed "s/^/RESULT L /"
           for i in a1 a2 a3; do cwebp -quiet -resize 420 0 -q 45 $i.png -o $i.webp; echo "IMG $i $(base64 -w0 $i.webp)"; done
           S
       - uses: reactivecircus/android-emulator-runner@v2
