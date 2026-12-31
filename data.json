@@ -1,0 +1,1 @@
+{"app":"UR-Cash-Book","v":1,"mig":1,"profile":{"name":"Test","phone":"","email":"","pic":""},"entries":[],"debts":[{"id":"d1","person":"Ali","note":"Ali debt","amount":5000,"date":"2026-08-03","pays":[]},{"id":"d2","person":"ali ","note":"Petrol","amount":2500,"date":"2026-11-10","pays":[{"date":"2026-12-01","amount":1000}]}]}
