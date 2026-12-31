@@ -3,33 +3,24 @@ on: { push: { branches: [mac-check] } }
 permissions: { contents: read }
 jobs:
   pc:
-    strategy: { fail-fast: false, matrix: { include: [ { os: windows-latest, t: --win }, { os: ubuntu-latest, t: --linux } ] } }
+    strategy: { fail-fast: false, matrix: { os: [windows-latest, ubuntu-latest] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 14
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-        with: { sparse-checkout: "hisab-cash\nup.cjs\ndata.json", sparse-checkout-cone-mode: false }
+        with: { sparse-checkout: "up.cjs\ndata.json", sparse-checkout-cone-mode: false }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - { run: "npm install --no-audit --no-fund && npx electron-builder ${{ matrix.t }} --publish never", working-directory: hisab-cash }
-      - uses: actions/upload-artifact@v4
-        with: { name: "hc-${{ matrix.os }}", path: "hisab-cash/out/Hisab-Cash*.*", retention-days: 1 }
       - if: runner.os == 'Windows'
         shell: pwsh
-        env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          gh release download hisab-cash -R engrubaidsite/store -p "*.exe" -D old
-          $o=(Get-ChildItem old\*.exe)[0].FullName; Start-Process $o /S -Wait; Start-Sleep 5
-          Get-ChildItem old | % { echo "RESULT file $($_.Name) $($_.Length)" }
-          $k=Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*,HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* -EA 0 | ? { $_.DisplayName -like "Hisab*" } | select -First 1; echo "RESULT reg $($k.DisplayName) | $($k.UninstallString)"
-          $e=Join-Path (Split-Path ($k.UninstallString -replace '^"([^"]+)".*','$1')) 'Hisab Cash.exe'
-          echo "RESULT old $((Get-Item $e).VersionInfo.ProductVersion) $e"
-          Get-Process "Hisab Cash" -EA 0 | Stop-Process -Force
+          curl.exe -sSfL -o s.exe https://github.com/engrubaidsite/store/releases/download/hisab-cash/Hisab-Cash-Setup.exe
+          echo "RESULT hash $((Get-FileHash s.exe).Hash)"
           New-Item -Force -ItemType Directory "$env:APPDATA\Hisab Cash" | Out-Null; Copy-Item data.json "$env:APPDATA\Hisab Cash\data.json" -Force
-          Start-Process hisab-cash\out\Hisab-Cash-Setup.exe /S -Wait; Start-Sleep 5; Get-Process "Hisab Cash" -EA 0 | Stop-Process -Force
-          echo "RESULT new $((Get-Item $e).VersionInfo.ProductVersion)"
-          node up.cjs $e
+          Start-Process .\s.exe /S -Wait; Start-Sleep 5; Get-Process "Hisab Cash" -EA 0 | Stop-Process -Force
+          node up.cjs "$env:LOCALAPPDATA\Programs\Hisab Cash\Hisab Cash.exe"
       - if: runner.os == 'Linux'
         run: |
-          sudo apt-get install -y -q ./hisab-cash/out/*.deb >/dev/null; mkdir -p "$HOME/.config/Hisab Cash"; cp data.json "$HOME/.config/Hisab Cash/"
+          for f in Hisab-Cash-amd64.deb Hisab-Cash-x86_64.AppImage; do curl -sSfL -o $f https://github.com/engrubaidsite/store/releases/download/hisab-cash/$f; echo "RESULT hash $(sha256sum $f)"; done
+          sudo apt-get install -y -q ./Hisab-Cash-amd64.deb >/dev/null; mkdir -p "$HOME/.config/Hisab Cash"; cp data.json "$HOME/.config/Hisab Cash/"
           xvfb-run -a node up.cjs "$(readlink -f "$(which hisab-cash)")"
