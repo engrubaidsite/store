@@ -1,11 +1,13 @@
 'use strict';
+// phones with an old Android WebView
+if(![].at)Object.defineProperty(Array.prototype,'at',{configurable:true,writable:true,value:function(i){return this[i<0?this.length+i:i]}});
 const APPN=(window.CFG&&CFG.name)||'UR-Cash-Book',APPF=APPN.replace(/ /g,'-');
 const N=window.Native||null, $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const CAT={used:{l:'Used',c:'#1fae4b'},bill:{l:'Bill',c:'#c98500'},charity:{l:'Charity',c:'#9085e9'},debt:{l:'Debt given',c:'#d55181'},cash:{l:'Cash withdrawn',c:'#3987e5'},
  salary:{l:'Salary',c:'#1fae4b'},back:{l:'Debt back',c:'#3987e5'},other:{l:'Other',c:'#c98500'},opening:{l:'Opening balance',c:'#7a8f82'},adjust:{l:'Adjustment',c:'#7a8f82'}};
 const OUTC=['debt','used','bill','charity','cash'], INC=['salary','back','other'];
-let DB, S={tab:'home',per:1,ym:null,day:null,dt:0};
+let DB, S={tab:'home',per:1,ym:null,day:null,dt:0,who:null,find:''};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const p2=n=>String(n).padStart(2,'0');
 const iso=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
@@ -73,6 +75,22 @@ function bars(){ // money in and out per month, or per year for 5 years
 const tile=(l,v)=>`<div class="tile"><span class="mut sm">${l}</span><b class="num">${money(v)}</b></div>`;
 function rowE(e){return `<button class="row" data-e="${esc(e.id)}"><span>${esc(e.name)}</span><span class="a num ${e.type}">${e.type==='in'?'+':'−'}${Math.round(e.amount*100)/100>999?e.amount.toLocaleString('en-US'):e.amount}</span><small>${CAT[e.cat].l}${e.person?', '+esc(e.person):''}</small><small>${e.acct==='cash'?'Pocket cash':'Account'}</small></button>`}
 
+/* ---------- one person's debts: "Ali", "ali " and "ALI" are the same person ---------- */
+const pkey=n=>String(n||'').trim().replace(/\s+/g,' ').toLowerCase();
+const back=d=>Math.min(d.amount,paid(d));
+function people(){const G=new Map();DB.debts.forEach(d=>{const k=pkey(d.person);if(!G.has(k))G.set(k,{k,name:d.person.trim(),L:[]});G.get(k).L.push(d)});
+  return[...G.values()].map(p=>{p.L.sort((a,b)=>a.date.localeCompare(b.date));p.name=p.L.at(-1).person.trim().replace(/\s+/g,' ');p.given=sum(p.L,d=>d.amount);p.left=sum(p.L,left);p.back=sum(p.L,back);return p}).sort((a,b)=>b.left-a.left||a.name.localeCompare(b.name))}
+const times=n=>n+(n===1?' time':' times');
+function peopleRows(){const f=pkey(S.find),L=people().filter(p=>p.k.includes(f));
+  return L.length?L.map(p=>`<button class="row" data-w="${esc(p.k)}"><span><b>${esc(p.name)}</b></span><span class="a num ${p.left?'out':'in'}">${p.left?money(p.left):'All returned'}</span><small>Took debt ${times(p.L.length)}</small><small>Total taken: ${money(p.given)}</small></button>`).join(''):`<div class="empty">No person with this name.</div>`}
+function personPage(p){const other=DB.entries.filter(e=>e.cat==='back'&&!e.debtId&&pkey(e.person)===p.k);
+  return `<div class="mh"><button data-act="whoback" aria-label="Back to all people">‹</button><div class="t">${esc(p.name)}</div></div>
+  <div class="card hero"><span class="mut">Still to come</span><div class="v num">${money(p.left)}</div><span class="sm">Took debt ${times(p.L.length)}, <span class="num">${money(p.given)}</span> in total</span></div>
+  <div class="tiles">${tile('Total taken',p.given)}${tile('Came back',p.back)}</div>
+  <div class="card"><h2>All debt, by date</h2>${p.L.map(d=>{const l=left(d),b=d.pays.at(-1)?.date;return `<button class="row" data-d="${esc(d.id)}"><span><b>${fd(d.date)}</b></span><span class="a num">${money(d.amount)}</span><small>${esc(pkey(d.note)===p.k+' debt'?'Debt':d.note||'Debt')}</small><small class="${l?'out':'in'}">${!l?'Returned'+(b?' '+fd(b):''):paid(d)?money(l)+' still to come':'Not yet'}</small></button>`}).join('')}</div>
+  ${other.length?`<div class="card"><h2>Returned, not joined to a debt</h2><p class="sm mut">This money is not taken away from the total above.</p>${other.map(e=>`<button class="row" data-e="${esc(e.id)}"><span>${fd(e.date)}</span><span class="a num in">${money(e.amount)}</span></button>`).join('')}</div>`:''}
+  <button class="btn p" data-act="whoadd">Add new debt for ${esc(p.name)}</button>`}
+
 /* ---------- pages ---------- */
 const PAGES={
 home(){const[f,t]=range(),s=stats(f,t),nm=DB.profile.name,when={1:'this month',6:'in 6 months',12:'in 1 year',60:'in 5 years'}[S.per];
@@ -93,14 +111,15 @@ data(){const ym=S.ym,[y,m]=ym.split('-').map(Number),E=DB.entries.filter(e=>e.da
   return `<div class="split"><div class="lc"><div class="mh"><button data-mv="-1" aria-label="Previous month">‹</button><button class="t" data-act="pick">${ymName(ym)}</button><button data-mv="1" aria-label="Next month">›</button></div>
   <div class="card"><div class="cal">${c}</div><div class="sum sm"><span class="mut">Added<b class="in num">${Math.round(s.income+s.back).toLocaleString('en-US')}</b></span><span class="mut">Spent + debt<b class="out num">${Math.round(s.expense+s.given).toLocaleString('en-US')}</b></span><span class="mut">Digital saving<b class="num" style="color:var(--ink)">${Math.round(balance(ym)).toLocaleString('en-US')}</b></span></div></div><button class="btn p" data-act="xlsxm">Download ${ymName(ym)} (Excel)</button></div>
   <div class="card list">${S.day?`<button class="btn" data-act="allday">Show the full month</button>`:''}${keys.length?keys.map(k=>`<div class="day">${k.length===7?'Date unknown':fd(k)}</div>${by[k].map(rowE).join('')}`).join(''):`<div class="empty">${S.day?'Nothing on '+fd(S.day)+'.':'No entries in '+ymName(ym)+'.'} Tap + to add one.</div>`}</div></div>`},
-debt(){const D=DB.debts,open=D.filter(d=>left(d)>0),done=D.filter(d=>left(d)<=0);
+debt(){const who=S.dt===3&&S.who!=null&&people().find(p=>p.k===S.who);if(who)return personPage(who);S.who=null;const D=DB.debts,open=D.filter(d=>left(d)>0),done=D.filter(d=>left(d)<=0);
   const late=d=>{const x=new Date();x.setMonth(x.getMonth()-3);return (d.date.length===7?d.date+'-28':d.date)<iso(x)};
-  let h=`<div class="head"><h1>Debt</h1></div><div class="seg">${['Graph','Turned back','Not yet'].map((l,i)=>`<button data-dt="${i}" class="${S.dt===i?'on':''}">${l}</button>`).join('')}</div>`;
-  if(S.dt===0){const g={},b={};D.forEach(d=>{g[d.person]=(g[d.person]||0)+d.amount;b[d.person]=(b[d.person]||0)+Math.min(d.amount,paid(d))});
+  let h=`<div class="head"><h1>Debt</h1></div><div class="seg s4">${['Graph','Turned back','Not yet','Person'].map((l,i)=>`<button data-dt="${i}" class="${S.dt===i?'on':''}">${l}</button>`).join('')}</div>`;
+  if(S.dt===0){const g={},b={};people().forEach(p=>{g[p.name]=p.given;b[p.name]=p.back});
     const top=Object.keys(g).sort((x,y)=>g[y]-g[x]),col=['#1fae4b','#3987e5','#c98500','#d55181','#9085e9'],big=top.slice(0,5),mk=o=>[...big.map((p,i)=>({l:p,v:o[p],c:col[i]})),...(top.length>5?[{l:'Others',v:sum(top.slice(5),p=>o[p]),c:'#7a8f82'}]:[])];
     const tg=sum(D,d=>d.amount),tb=sum(Object.values(b),x=>x);
     h+=D.length?`<div class="cards"><div class="card"><h2>Going out</h2>${donut(mk(g),'Given')}</div><div class="card"><h2>Coming in</h2>${donut(mk(b),'Came back',{total:tg,midv:tb})}<p class="sm mut" style="margin:10px 0 0">The dark part of the circle is still outside.</p></div></div>
     <div class="tiles">${tile('Total given',tg)}${tile('Still outside',tg-tb)}</div>`:`<div class="card empty">No debts yet. When you add an expense and choose Debt, the person shows here.</div>`}
+  else if(S.dt===3){h+=D.length?`<p class="mut">Choose a person to see all their debt and the total.</p>${tile('Still to come from everyone',sum(open,left))}<label for="wf">Search name</label><input type="text" id="wf" maxlength="60" autocomplete="off" value="${esc(S.find)}"><div class="card" id="wl" style="margin-top:12px">${peopleRows()}</div>`:`<div class="card empty">No debts yet. When you add an expense and choose Debt, the person shows here.</div>`}
   else{const L=(S.dt===1?done:open).slice().sort((a,b)=>S.dt===1?(b.pays.at(-1)?.date||'').localeCompare(a.pays.at(-1)?.date||''):a.date.localeCompare(b.date));
     const nl=open.filter(late).length;
     if(S.dt===2&&nl)h+=`<p class="sm" style="color:#ffb3b3">Red: more than 3 months and not returned (${nl})</p>`;
@@ -121,7 +140,7 @@ me(){const p=DB.profile;return `<div class="head"><h1>Me</h1></div><div class="c
 about(){return `<div class="about"><img src="logo.jpg" alt="${APPN} logo"><div class="card"><dl><dt>Made by</dt><dd>Claude AI</dd><dt>Owner</dt><dd>Ubaid UR Rehman</dd><dt>Company</dt><dd style="margin:0">UR Frequency</dd></dl></div><p class="mut sm">${APPN} ${CFG.version}</p></div>`}};
 const NAV=[['home','Home','<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'],['data','Data','<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'],['debt','Debt','<path d="M7 4v14M7 4L3 8M7 4l4 4M17 20V6M17 20l-4-4M17 20l4-4"/>'],['db','Database','<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.300 8-3V5M4 12c0 1.700 3.600 3 8 3s8-1.300 8-3"/>'],['me','Me','<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.500 3.600-7 8-7s8 2.500 8 7"/>'],['about','About','<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.500v.1"/>']];
 function render(top){$('#m').innerHTML=PAGES[S.tab]();$('#m').className='p-'+S.tab;$('#nav').innerHTML='<div class="brand"><img src="logo.jpg" alt=""><b>'+esc(APPN)+'</b></div>'+NAV.map(([k,l,p])=>`<button data-tab="${k}" class="${S.tab===k?'on':''}" ${S.tab===k?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>${l}</button>`).join('');
-  $('#fab').style.display=['home','data','debt'].includes(S.tab)?'':'none';if(top)scrollTo(0,0)}
+  $('#fab').style.display=['home','data','debt'].includes(S.tab)?'':'none';if($('#wf'))$('#wf').oninput=e=>{S.find=e.target.value;$('#wl').innerHTML=peopleRows()};if(top)scrollTo(0,0)}
 let tt;function toast(m){$('.toast')?.remove();const d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent=m;document.body.append(d);clearTimeout(tt);tt=setTimeout(()=>d.remove(),3200)}
 function pop(h){$('#pop').innerHTML=h?`<div class="ov"><div class="sheet" role="dialog" aria-modal="true">${h}</div></div>`:'';document.body.style.overflow=h?'hidden':''}
 function ask(title,text,yes,fn,danger){pop(`<h2>${esc(title)}</h2><p class="mut">${esc(text)}</p><div class="two" style="margin-top:16px"><button class="btn" id="no">Cancel</button><button class="btn ${danger?'d':'p'}" id="yes">${esc(yes)}</button></div>`);$('#no').onclick=()=>pop();$('#yes').onclick=()=>{pop();fn()}}
@@ -168,7 +187,8 @@ function form(e,pre={}){const old=e,f=Object.assign({date:S.tab==='data'?(S.day|
     if(old)DB.entries[DB.entries.indexOf(old)]=ne;else DB.entries.push(ne);
     if(save()){pop();if(S.tab==='data'){S.ym=date.slice(0,7);S.day=null}render();toast(old?'Changes saved':'Entry saved')}}}
 function unlink(e){if(e.cat==='back')DB.debts.forEach(d=>d.pays=d.pays.filter(p=>p.entryId!==e.id))}
-function debtInfo(d){const r=left(d);pop(`<h2>${esc(d.person)}</h2><p>${money(d.amount)}, taken: ${fd(d.date)}</p>${d.note?`<p class="mut sm">${esc(d.note)}</p>`:''}${d.pays.map(p=>`<p class="in">Returned ${money(p.amount)}: ${fd(p.date)}</p>`).join('')}${r&&d.pays.length?`<p class="out">Still to come: ${money(r)}</p>`:''}${r?`<button class="btn p" id="rb">Money came back</button>`:''}<button class="btn" id="cl">Close</button>`);
+function debtInfo(d){const r=left(d);pop(`<h2>${esc(d.person)}</h2><p>${money(d.amount)}, taken: ${fd(d.date)}</p>${d.note?`<p class="mut sm">${esc(d.note)}</p>`:''}${d.pays.map(p=>`<p class="in">Returned ${money(p.amount)}: ${fd(p.date)}</p>`).join('')}${r&&d.pays.length?`<p class="out">Still to come: ${money(r)}</p>`:''}${r?`<button class="btn p" id="rb">Money came back</button>`:''}${S.dt===3&&S.who!=null?'':`<button class="btn" id="aw">See all debt of ${esc(d.person)}</button>`}<button class="btn" id="cl">Close</button>`);
+  if($('#aw'))$('#aw').onclick=()=>{pop();S.dt=3;S.who=pkey(d.person);render(1)};
   $('#cl').onclick=()=>pop();if(r)$('#rb').onclick=()=>form(null,{date:today(),type:'in',cat:'back',debtId:d.id,person:d.person,amount:r})}
 function picker(y){const have=new Set(DB.entries.map(e=>e.date.slice(0,7)));pop(`<div class="mh"><button id="yp" aria-label="Previous year">‹</button><div class="t" style="text-align:center">${y}</div><button id="yn" aria-label="Next year">›</button></div><div class="yr">${MON.map((m,i)=>{const k=y+'-'+p2(i+1);return `<button data-ym="${k}" class="${have.has(k)?'has ':''}${S.ym===k?'on':''}">${m.slice(0,3)}</button>`}).join('')}</div><button class="btn" id="cl" style="margin-top:14px">Close</button>`);
   $('#yp').onclick=()=>picker(y-1);$('#yn').onclick=()=>picker(y+1);$('#cl').onclick=()=>pop();$$('[data-ym]').forEach(b=>b.onclick=()=>{S.ym=b.dataset.ym;S.day=null;pop();render()})}
@@ -178,7 +198,7 @@ async function upload(file){try{let o;const buf=await file.arrayBuffer(),u=new U
     if(!valid(o))throw 0;if(!o.profile)o.profile=DB.profile;o=clean(o);
     ask('Replace your data?',`This file has ${o.entries.length} entries and ${o.debts.length} debts. It will replace the ${DB.entries.length} entries in the app now.`,'Replace',()=>{DB=o;save();render();toast('Your data is back')})}
   catch(e){console.log(e);ask('This file cannot be used','Choose the data file you downloaded from ${APPN}, or an Excel workbook made by it. Your data in the app was not changed.','Choose again',()=>ACT.ul())}}
-const ACT={setcash(){const now=cashBal(DB.entries);pop(`<h2>Total cash saving</h2><p class="mut">The app shows ${money(now)}. Count the cash you have and write it here. Your digital saving will not change.</p><label for="rc">Cash I really have (Rs)</label><input type="text" id="rc" inputmode="decimal" maxlength="12"><div class="err" id="fe" role="alert"></div><div class="two"><button class="btn" id="no">Cancel</button><button class="btn p" id="yes">Save</button></div>`);
+const ACT={whoback(){S.who=null;render(1)},whoadd(){const p=people().find(p=>p.k===S.who);form(null,{type:'out',cat:'debt',person:p?p.name:''})},setcash(){const now=cashBal(DB.entries);pop(`<h2>Total cash saving</h2><p class="mut">The app shows ${money(now)}. Count the cash you have and write it here. Your digital saving will not change.</p><label for="rc">Cash I really have (Rs)</label><input type="text" id="rc" inputmode="decimal" maxlength="12"><div class="err" id="fe" role="alert"></div><div class="two"><button class="btn" id="no">Cancel</button><button class="btn p" id="yes">Save</button></div>`);
   $('#no').onclick=()=>pop();$('#yes').onclick=()=>{const t=$('#rc').value.trim().replace(/,/g,''),d=Math.round((+t-now)*100)/100;if(!/^\d+(\.\d+)?$/.test(t)){$('#fe').textContent='Write the amount in numbers';return}if(d)DB.entries.push({id:uid('e'),date:today(),name:'Cash corrected',amount:Math.abs(d),type:d>0?'in':'out',cat:'adjust',acct:'cash'});if(save()){pop();render();toast('Cash updated')}}},
  xlsx:()=>xl(()=>exportAll()),xlsxm:()=>xl(()=>exportMonth(S.ym)),pick:()=>picker(+S.ym.slice(0,4)),allday(){S.day=null;render()},
  dl(){saveFile(APPF+'-data-'+today()+'.json','application/json',new TextEncoder().encode(JSON.stringify(DB)))},ul(){pickFile('*/*',upload)},
@@ -186,10 +206,10 @@ const ACT={setcash(){const now=cashBal(DB.entries);pop(`<h2>Total cash saving</h
  psave(){Object.assign(DB.profile,{name:$('#pn').value.trim(),phone:$('#pp').value.trim(),email:$('#pe').value.trim()});if(save()){render();toast('Saved')}},
  pic(){pickFile('image/*',f=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),s=Math.min(im.width,im.height);c.width=c.height=320;c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,320,320);const k=['#pn','#pp','#pe'].map(i=>$(i)?.value);DB.profile.pic=c.toDataURL('image/jpeg',.85);save();render();['#pn','#pp','#pe'].forEach((i,j)=>{if($(i)&&k[j]!=null)$(i).value=k[j]})};im.onerror=()=>toast('This picture cannot be opened');im.src=URL.createObjectURL(f)})}};
 async function xl(fn){toast('Making your Excel file');await new Promise(r=>setTimeout(r,60));try{await fn()}catch(e){console.log(e);toast('The Excel file could not be made')}}
-window.appBack=()=>{if($('#pop').innerHTML){pop();return true}if(S.tab!=='home'){S.tab='home';render(1);return true}return false};
+window.appBack=()=>{if($('#pop').innerHTML){pop();return true}if(S.tab==='debt'&&S.dt===3&&S.who!=null){ACT.whoback();return true}if(S.tab!=='home'){S.tab='home';render(1);return true}return false};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#pop').innerHTML){e.preventDefault();pop()}});
 function start(){document.title=APPN;DB=load();save();S.ym=nowYm();render();$('#fab').onclick=()=>form(null);
-  document.addEventListener('click',ev=>{const b=ev.target.closest('[data-tab],[data-per],[data-act],[data-mv],[data-day],[data-dt],#m [data-e],#m [data-d],#bars g');if(!b)return;const d=b.dataset;
-    if(d.tab){S.tab=d.tab;S.day=null;render(1)}else if(d.per){S.per=+d.per;render()}else if(d.act)ACT[d.act]();else if(d.mv){S.ym=ymAdd(S.ym,+d.mv);S.day=null;render()}
-    else if(d.day){S.day=S.day===d.day?null:d.day;render()}else if(d.dt){S.dt=+d.dt;render()}else if(d.e)form(DB.entries.find(e=>e.id===d.e));else if(d.d)debtInfo(DB.debts.find(x=>x.id===d.d));
+  document.addEventListener('click',ev=>{const b=ev.target.closest('[data-tab],[data-per],[data-act],[data-mv],[data-day],[data-dt],#m [data-w],#m [data-e],#m [data-d],#bars g');if(!b)return;const d=b.dataset;
+    if(d.tab){S.tab=d.tab;S.day=null;S.who=null;S.find='';render(1)}else if(d.per){S.per=+d.per;render()}else if(d.act)ACT[d.act]();else if(d.mv){S.ym=ymAdd(S.ym,+d.mv);S.day=null;render()}
+    else if(d.day){S.day=S.day===d.day?null:d.day;render()}else if(d.dt){S.dt=+d.dt;S.who=null;S.find='';render()}else if(d.w!=null){S.who=d.w;S.find='';render(1)}else if(d.e)form(DB.entries.find(e=>e.id===d.e));else if(d.d)debtInfo(DB.debts.find(x=>x.id===d.d));
     else if(d.i){const v=JSON.parse($('#bars').dataset.v)[d.i];$('#barv').textContent=`${v[0]}: added ${money(v[1])}, expense ${money(v[2])}`}})}
