@@ -32,7 +32,7 @@ calculations, PDF and a gear book. Works without internet.
 - Linux (Ubuntu, Debian, Mint): https://github.com/engrubaidsite/store/releases/download/ur-gears/UR-Gears-amd64.deb
 - Linux (other): https://github.com/engrubaidsite/store/releases/download/ur-gears/UR-Gears-x86_64.AppImage
 
-Hydraulic 1.0 (made by Ubaid UR Rehman using Claude, UR Frequency)
+Hydraulic 1.0.1 (made by Ubaid UR Rehman using Claude, UR Frequency)
 Design and simulate hydraulic systems, with real looking parts and ISO symbols, 20 examples,
 an AI that builds and checks, and a book. Works without internet.
 The basic parts, 5 examples and the book are free. Students 1 year free, Pro from $1.
