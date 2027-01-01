@@ -15,35 +15,26 @@ jobs:
           bad=0; set +e; [ "$RUNNER_OS" = Linux ] && sudo apt-get update -q >/dev/null 2>&1
           for s in ${{ matrix.set }}; do X=""
           case $s in
-          win*) F=UR-Circuit-Lab-Setup.exe; [ $s = win7 ] && F=UR-Circuit-Lab-Setup-Windows7.exe; ./$F //S; sleep 6; E="$LOCALAPPDATA/Programs/UR Circuit Lab/UR Circuit Lab.exe";;
-          deb) sudo apt-get install -y -q ./ur-circuit-lab_amd64.deb >/dev/null; X="xvfb-run -a"; E=/opt/ur-circuit-lab/ur-circuit-lab;;
-          img) chmod +x *.AppImage; sudo apt-get install -y -q libfuse2t64 >/dev/null; X="xvfb-run -a"; E=$PWD/UR-Circuit-Lab-x86_64.AppImage;;
-          *) hdiutil attach -nobrowse -mountpoint /tmp/v UR-Circuit-Lab-Mac-$s.dmg >/dev/null; rm -rf "/Applications/UR Circuit Lab.app"; cp -R /tmp/v/*.app /Applications/; hdiutil detach /tmp/v >/dev/null; codesign --verify --deep --strict "/Applications/UR Circuit Lab.app" && echo "RESULT signature ok"; E="/Applications/UR Circuit Lab.app/Contents/MacOS/UR Circuit Lab";; esac
-          SHOT=s-$s $X node t.cjs lab "$E" > o.txt 2>&1 || bad=1; tail -5 o.txt | sed "s/^/RESULT $s /"; sleep 3; done; exit $bad
-  safari:
-    runs-on: macos-15
-    timeout-minutes: 14
-    steps:
-      - uses: actions/checkout@v4
-        with: { sparse-checkout: "circuit-lab\nw.mjs", sparse-checkout-cone-mode: false }
-      - uses: actions/setup-node@v4
-        with: { node-version: "22" }
-      - run: npm i --no-save playwright >/dev/null 2>&1; npx playwright install webkit >/dev/null 2>&1; node w.mjs
+          win*) F=Hydraulic-Setup.exe; [ $s = win7 ] && F=Hydraulic-Setup-Windows7.exe; ./$F //S; sleep 6; E="$LOCALAPPDATA/Programs/Hydraulic/Hydraulic.exe";;
+          deb) sudo apt-get install -y -q ./hydraulic_amd64.deb >/dev/null; X="xvfb-run -a"; E=/opt/hydraulic/hydraulic;;
+          img) chmod +x *.AppImage; sudo apt-get install -y -q libfuse2t64 >/dev/null; X="xvfb-run -a"; E=$PWD/Hydraulic-x86_64.AppImage;;
+          *) hdiutil attach -nobrowse -mountpoint /tmp/v Hydraulic-Mac-$s.dmg >/dev/null; rm -rf "/Applications/Hydraulic.app"; cp -R /tmp/v/*.app /Applications/; hdiutil detach /tmp/v >/dev/null; codesign --verify --deep --strict "/Applications/Hydraulic.app" && echo "RESULT signature ok"; E="/Applications/Hydraulic.app/Contents/MacOS/Hydraulic";; esac
+          SHOT=s-$s $X node t.cjs hyd "$E" > o.txt 2>&1 || bad=1; tail -5 o.txt | sed "s/^/RESULT $s /"; sleep 3; done; exit $bad
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 14
     strategy: { fail-fast: false, matrix: { api: [29, 31, 33, 34, 35] } }
     steps:
       - uses: actions/checkout@v4
-        with: { sparse-checkout: "UR-Circuit-Lab*.apk", sparse-checkout-cone-mode: false }
+        with: { sparse-checkout: "Hydraulic*.apk", sparse-checkout-cone-mode: false }
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm; sudo apt-get install -y -q webp >/dev/null; curl -sSfL -o old.apk https://github.com/engrubaidsite/store/raw/main/UR-Circuit-Lab.apk
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm; sudo apt-get install -y -q webp >/dev/null; curl -sSfL -o old.apk https://github.com/engrubaidsite/store/raw/main/Hydraulic.apk
           cat > t.sh <<'S'
-          A="timeout 60 adb"; I=com.urfrequency.circuitlab; sleep 75
+          A="timeout 60 adb"; I=com.urfrequency.hydraulic; sleep 75
           echo "RESULT old $($A install -r old.apk 2>&1 | tail -1)"
           $A shell am start -W -n $I/$I.MainActivity; sleep 12; $A shell am force-stop $I
-          echo "RESULT update $($A install -r UR-Circuit-Lab.apk 2>&1 | tail -1)"
+          echo "RESULT update $($A install -r Hydraulic.apk 2>&1 | tail -1)"
           $A shell am start -W -n $I/$I.MainActivity; sleep 14; $A exec-out screencap -p > a1.png
           N=2230; T=2060; case ${{ matrix.api }} in 29|31|33) N=2080; T=1915;; esac
           $A shell input tap 630 $N; sleep 3; $A shell input tap 400 $T; sleep 3; $A shell input text "blink%san%sled"; sleep 1; $A shell input keyevent 66; sleep 7; $A exec-out screencap -p > a2.png; $A shell input keyevent 111; sleep 2
