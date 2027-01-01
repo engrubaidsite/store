@@ -46,7 +46,7 @@ The basic parts, 5 examples and the book are free. Students 1 year free, Pro fro
 - Linux (Ubuntu, Debian, Mint): https://github.com/engrubaidsite/store/raw/main/hydraulic_amd64.deb
 - Linux (other): https://github.com/engrubaidsite/store/raw/main/Hydraulic-x86_64.AppImage
 
-UR Circuit Lab 1.4 (made by Ubaid UR Rehman using Claude, UR Frequency)
+UR Circuit Lab 1.4.1 (made by Ubaid UR Rehman using Claude, UR Frequency)
 Arduino, NodeMCU, ESP32 and Raspberry Pi simulator. Works without internet.
 New: the AI builds full projects from one sentence, shows the wiring, finds mistakes and teaches.
 Arduino Uno, Nano and basic parts are free. Everything else needs a license: students 1 year free, Pro from $1.
