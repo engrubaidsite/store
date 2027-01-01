@@ -2,25 +2,53 @@ name: Mac check
 on: { push: { branches: [mac-check] } }
 permissions: { contents: read }
 jobs:
-  pc:
-    strategy: { fail-fast: false, matrix: { os: [windows-latest, ubuntu-latest] } }
+  desk:
+    strategy: { fail-fast: false, matrix: { include: [ { os: macos-15, set: Apple-Chip }, { os: macos-15-intel, set: "Intel Intel-Old" }, { os: windows-latest, set: "win win7" }, { os: ubuntu-latest, set: "deb img" } ] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 8
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-        with: { sparse-checkout: "up.cjs\ndata.json", sparse-checkout-cone-mode: false }
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - if: runner.os == 'Windows'
-        shell: pwsh
+        with: { node-version: "22" }
+      - shell: bash
         run: |
-          curl.exe -sSfL -o s.exe https://github.com/engrubaidsite/store/releases/download/hisab-cash/Hisab-Cash-Setup.exe
-          echo "RESULT hash $((Get-FileHash s.exe).Hash)"
-          New-Item -Force -ItemType Directory "$env:APPDATA\Hisab Cash" | Out-Null; Copy-Item data.json "$env:APPDATA\Hisab Cash\data.json" -Force
-          Start-Process .\s.exe /S -Wait; Start-Sleep 5; Get-Process "Hisab Cash" -EA 0 | Stop-Process -Force
-          node up.cjs "$env:LOCALAPPDATA\Programs\Hisab Cash\Hisab Cash.exe"
-      - if: runner.os == 'Linux'
-        run: |
-          for f in Hisab-Cash-amd64.deb Hisab-Cash-x86_64.AppImage; do curl -sSfL -o $f https://github.com/engrubaidsite/store/releases/download/hisab-cash/$f; echo "RESULT hash $(sha256sum $f)"; done
-          sudo apt-get install -y -q ./Hisab-Cash-amd64.deb >/dev/null; mkdir -p "$HOME/.config/Hisab Cash"; cp data.json "$HOME/.config/Hisab Cash/"
-          xvfb-run -a node up.cjs "$(readlink -f "$(which hisab-cash)")"
+          bad=0; set +e; [ "$RUNNER_OS" = Linux ] && sudo apt-get update -q >/dev/null 2>&1
+          for s in ${{ matrix.set }}; do X=""
+          case $s in
+          win*) F=UR-Circuit-Lab-Setup.exe; [ $s = win7 ] && F=UR-Circuit-Lab-Setup-Windows7.exe; ./$F //S; sleep 6; E="$LOCALAPPDATA/Programs/UR Circuit Lab/UR Circuit Lab.exe";;
+          deb) sudo apt-get install -y -q ./ur-circuit-lab_amd64.deb >/dev/null; X="xvfb-run -a"; E=/opt/ur-circuit-lab/ur-circuit-lab;;
+          img) chmod +x *.AppImage; sudo apt-get install -y -q libfuse2t64 >/dev/null; X="xvfb-run -a"; E=$PWD/UR-Circuit-Lab-x86_64.AppImage;;
+          *) hdiutil attach -nobrowse -mountpoint /tmp/v UR-Circuit-Lab-Mac-$s.dmg >/dev/null; rm -rf "/Applications/UR Circuit Lab.app"; cp -R /tmp/v/*.app /Applications/; hdiutil detach /tmp/v >/dev/null; codesign --verify --deep --strict "/Applications/UR Circuit Lab.app" && echo "RESULT signature ok"; E="/Applications/UR Circuit Lab.app/Contents/MacOS/UR Circuit Lab";; esac
+          SHOT=s-$s $X node t.cjs lab "$E" > o.txt 2>&1 || bad=1; tail -5 o.txt | sed "s/^/RESULT $s /"; sleep 3; done; exit $bad
+  safari:
+    runs-on: macos-15
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: "circuit-lab\nw.mjs", sparse-checkout-cone-mode: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: npm i --no-save playwright >/dev/null 2>&1; npx playwright install webkit >/dev/null 2>&1; node w.mjs
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    strategy: { fail-fast: false, matrix: { api: [29, 31, 33, 34, 35] } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: "UR-Circuit-Lab.apk", sparse-checkout-cone-mode: false }
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm; sudo apt-get install -y -q webp >/dev/null; curl -sSfL -o old.apk https://github.com/engrubaidsite/store/raw/main/UR-Circuit-Lab.apk
+          cat > t.sh <<'S'
+          A="timeout 60 adb"; I=com.urfrequency.circuitlab; sleep 75
+          echo "RESULT old $($A install -r old.apk 2>&1 | tail -1)"
+          $A shell am start -W -n $I/$I.MainActivity; sleep 12; $A shell am force-stop $I
+          echo "RESULT update $($A install -r UR-Circuit-Lab.apk 2>&1 | tail -1)"
+          $A shell am start -W -n $I/$I.MainActivity; sleep 14; $A exec-out screencap -p > a1.png
+          $A shell input tap 630 2230; sleep 3; $A shell input tap 400 2060; sleep 3; $A shell input text "blink%san%sled"; sleep 1; $A shell input keyevent 66; sleep 6; $A shell input keyevent 111; sleep 2; $A exec-out screencap -p > a2.png
+          $A shell input tap 110 260; sleep 2; $A shell input tap 90 2230; sleep 4; $A exec-out screencap -p > a3.png
+          echo "RESULT alive $($A shell pidof $I)"; $A logcat -d | grep -E "Uncaught|FATAL|Fatal signal|RenderProcessGone" | tail -12 | sed "s/^/RESULT L /"
+          for i in a1 a2 a3; do cwebp -quiet -resize 420 0 -q 45 $i.png -o $i.webp; echo "IMG $i $(base64 -w0 $i.webp)"; done
+          S
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: "${{ matrix.api }}", target: google_apis, arch: x86_64, profile: pixel_5, ram-size: 4096M, cores: 4, disable-animations: true, emulator-options: "-no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none", script: bash t.sh }
