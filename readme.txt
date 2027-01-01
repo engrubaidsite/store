@@ -46,13 +46,18 @@ The basic parts, 5 examples and the book are free. Students 1 year free, Pro fro
 - Linux (Ubuntu, Debian, Mint): https://github.com/engrubaidsite/store/raw/main/hydraulic_amd64.deb
 - Linux (other): https://github.com/engrubaidsite/store/raw/main/Hydraulic-x86_64.AppImage
 
-UR Circuit Lab 1.3 (made by Ubaid UR Rehman using Claude, UR Frequency)
+UR Circuit Lab 1.4 (made by Ubaid UR Rehman using Claude, UR Frequency)
 Arduino, NodeMCU, ESP32 and Raspberry Pi simulator. Works without internet.
-Arduino Uno and Nano are free. Other boards need a license: students 1 year free, Pro from $1.
+New: the AI builds full projects from one sentence, shows the wiring, finds mistakes and teaches.
+Arduino Uno, Nano and basic parts are free. Everything else needs a license: students 1 year free, Pro from $1.
 Register in the app or here: https://engrubaidsite.github.io/store/circuit-lab/
 - Windows 10 / 11: https://github.com/engrubaidsite/store/raw/main/UR-Circuit-Lab-Setup.exe
+- Windows 7 / 8: https://github.com/engrubaidsite/store/raw/main/UR-Circuit-Lab-Setup-Windows7.exe
 - Android 7 +:     https://github.com/engrubaidsite/store/raw/main/UR-Circuit-Lab.apk
+- iPhone, iPad and browser: https://engrubaidsite.github.io/store/circuit-lab/app/
 - Linux (Ubuntu, Debian, Mint): https://github.com/engrubaidsite/store/raw/main/ur-circuit-lab_amd64.deb
+- Linux (other): https://github.com/engrubaidsite/store/raw/main/UR-Circuit-Lab-x86_64.AppImage
+- Mac: see below
 
 UR Tools 1.1 (made by Ubaid UR Rehman, UR Frequency)
 Engineering formulas and tools. Works without internet.
